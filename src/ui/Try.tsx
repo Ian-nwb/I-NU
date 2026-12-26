@@ -31,7 +31,7 @@ export function Result({ db, q, live }: { db: string; q: string; live?: boolean 
           {a.rows.slice(0, 30).map((r, i) => (
             <tr key={i}>
               {r.map((v, k) => (
-                <td key={k} className={v === null ? 'null' : typeof v === 'number' ? 'num' : ''}>
+                <td key={k} className={v === null ? 'null' : typeof v === 'number' ? 'num' : a.cols[k] === 'plan' ? 'plan' : ''}>
                   {v === null ? 'NULL' : typeof v === 'number' && !Number.isInteger(v) ? String(Math.round(v * 1e4) / 1e4) : String(v)}
                 </td>
               ))}

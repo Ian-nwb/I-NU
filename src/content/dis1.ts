@@ -33,7 +33,7 @@ export const LOGIC = [
       note(
         'What this subject is about',
         'Discrete means: in single steps, not flowing. Whole numbers, yes and no, lists, networks. That is exactly the world in which a computer lives, and this is its mathematics.',
-        'You will need it more often than you think: for every `~if`, for every database query, for every password rule, for every route on a map. And you do not need to calculate much. You need to **think cleanly**.',
+        'You will need it more often than you think: for every `if`, for every database query, for every password rule, for every route on a map. And you do not need to calculate much. You need to **think cleanly**.',
         key('You will not calculate faster after this subject. You will notice faster when somebody talks nonsense.'),
       ),
       note(
@@ -47,9 +47,9 @@ export const LOGIC = [
         'We give statements short names, mostly p and q, and connect them. There is a sign for each word.',
         table(['p', 'q', 'p ∧ q', 'p ∨ q'], ['true', 'true', 'true', 'true'], ['true', 'false', 'false', 'true'], ['false', 'true', 'false', 'true'], ['false', 'false', 'false', 'false']),
         list('**∧ and**: true only if both are true', '**∨ or**: true if at least one is true. Also if both are', '**¬ not**: turns it around'),
-        'Such a table with all possible cases is called a **truth table**. In code the signs are `~&&`, `~||` and `~!`.',
+        'Such a table with all possible cases is called a **truth table**. In code the signs are `&&`, `||` and `!`.',
       ),
-      pick('p: “It is raining.” q: “I have an umbrella.” It rains, and you have none. Which one is true?', ['p ∨ q', 'p ∧ q', 'q', '¬p'], 'One of the two is enough for “or”.'),
+      pick('Let p be “It is raining”, and q “I have an umbrella”. It rains, and you have none. Which one is true?', ['p ∨ q', 'p ∧ q', 'q', '¬p'], 'One of the two is enough for “or”.'),
       note(
         'The two kinds of “or”',
         'In daily life “or” often means **one of them, not both**: “coffee or tea with your breakfast?” In logic and in code, “or” includes both. If you mean the strict one, it has a name of its own: **exclusive or**, XOR, written ⊕.',
@@ -74,10 +74,10 @@ export const LOGIC = [
 if (role !== "admin" || role !== "teacher") {
   console.log("no access");
 }`, { out: 'no access' }),
-        'Read it slowly. Whoever is admin is not teacher. So at least one of the two is always true, and **nobody** ever gets access. Meant was `~&&`.',
+        'Read it slowly. Whoever is admin is not teacher. So at least one of the two is always true, and **nobody** ever gets access. Meant was `&&`.',
       ),
       match('What is it?', { 'p ∨ ¬p': 'always true', 'p ∧ ¬p': 'always false', 'p ∧ q': 'depends' }, 'The first two do not depend on p at all.'),
-      pick('Which condition lets in admins and teachers, and nobody else?', ['`~role === "admin" || role === "teacher"`', '`~role === "admin" && role === "teacher"`', '`~role !== "admin" || role !== "teacher"`', '`~role === "admin" || "teacher"`'], 'With && somebody would have to be both at once. And the last one is always true in JavaScript, because a text that is not empty counts as true.'),
+      pick('Which condition lets in admins and teachers, and nobody else?', ['`role === "admin" || role === "teacher"`', '`role === "admin" && role === "teacher"`', '`role !== "admin" || role !== "teacher"`', '`role === "admin" || "teacher"`'], 'With && somebody would have to be both at once. And the last one is always true in JavaScript, because a text that is not empty counts as true.'),
     ],
     ['A statement is true or false. Orders and questions are neither.', '∧ needs both, ∨ needs at least one, ⊕ exactly one, ¬ turns around.', 'A truth table with n letters has 2ⁿ rows.', 'Tautology: always true. Contradiction: always false.'],
     [truth, truth, rowsOf, pick('Which one is a statement?', ['11 is divisible by 3.', 'Hand me the salt.', 'x + 1 = 7', 'Really?'], 'It is false, but it is a statement. x + 1 = 7 depends on x.')],
@@ -109,7 +109,7 @@ if (role !== "admin" || role !== "teacher") {
         'What you may conclude:',
         table(['You know', 'You may say', 'Name'], ['p → q, and p', 'q', 'modus ponens'], ['p → q, and **not** q', 'not p', 'modus tollens'], ['p → q, and q', '**nothing**', ''], ['p → q, and not p', '**nothing**', '']),
       ),
-      sort('p → q: “If it rains, the street is wet.” What may you conclude?', { 'You may': ['It rains, so the street is wet', 'The street is dry, so it does not rain'], 'You may not': ['The street is wet, so it rains', 'It does not rain, so the street is dry'] }, 'Somebody could have washed a jeepney.'),
+      sort('Given p → q: “If it rains, the street is wet.” What may you conclude?', { 'You may': ['It rains, so the street is wet', 'The street is dry, so it does not rain'], 'You may not': ['The street is wet, so it rains', 'It does not rain, so the street is dry'] }, 'Somebody could have washed a jeepney.'),
       note(
         'Exactly then',
         'Sometimes both directions are true. Then you say “**if and only if**”, short: iff, and write p ↔ q. It is true if both have the same value.',
@@ -179,7 +179,7 @@ if (role !== "admin" || role !== "teacher") {
         'Cleaning up a condition',
         'This was found in a real program, only the names were changed:',
         raw('js', `if (!(user === null) && !(user.blocked === true) && !(cart.length === 0))`),
-        steps('`~!(a === b)` is `~a !== b`', 'Comparing with true is unnecessary: `~!user.blocked`', 'Give it a name that says what it means'),
+        steps('`!(a === b)` is `a !== b`', 'Comparing with true is unnecessary: `!user.blocked`', 'Give it a name that says what it means'),
         raw('js', `const canOrder = user !== null && !user.blocked && cart.length > 0;
 if (canOrder) checkout();`),
         'Nothing was calculated differently. But now you can read it aloud, and you hear at once when something is missing.',
@@ -283,13 +283,13 @@ export const LAB1 = lab(
   'Conditions from real life',
   'Seven conditions that somebody got wrong. Find out what they really say',
   note('The job', 'You read code of a colleague who has left the company. There is no documentation. All of it runs, and most of it is wrong. For each piece: what does it do, and what was meant?'),
-  pick('“Discount for students under 25 or seniors.” In the code it says `~student && age < 25 || senior`. A 30-year-old senior high school teacher, not a student. Discount?', ['No', 'Yes'], '&& is done before ||: (student and under 25) or senior. She is neither.'),
-  pick('“Only people from Manila or Pasay who are over 18.” Code: `~city === "Manila" || city === "Pasay" && age > 18`. A 12-year-old from Manila. Gets in?', ['Yes, and that is the bug', 'No'], '&& binds stronger. It means: from Manila (any age), or from Pasay and over 18.'),
+  pick('“Discount for students under 25 or seniors.” In the code it says `student && age < 25 || senior`. A 30-year-old senior high school teacher, not a student. Discount?', ['No', 'Yes'], '&& is done before ||: (student and under 25) or senior. She is neither.'),
+  pick('“Only people from Manila or Pasay who are over 18.” Code: `city === "Manila" || city === "Pasay" && age > 18`. A 12-year-old from Manila. Gets in?', ['Yes, and that is the bug', 'No'], '&& binds stronger. It means: from Manila (any age), or from Pasay and over 18.'),
   fillraw('Repair it.', 'js', 'const ok = (city, age) => [[(city === "Manila" ‖‖ city === "Pasay")|city === "Manila" ‖‖ city === "Pasay"]] && age > 18;\nconsole.log(ok("Manila", 12), ok("Manila", 30), ok("Pasay", 30), ok("Cebu", 30));', 'Brackets around the “or”. If you mix && and ||, always write brackets, even if you know the rule. The next one may not.', { out: 'false true true false' }),
   note('A rule of the house', table(['Rule', 'Symbols'], ['Whoever has a card may use the gym', 'card → gym'], ['Nobody under 16 may use the gym', 'under 16 → ¬gym']), 'Paolo is 15 and has a card.'),
   pick('What does logic say about Paolo?', ['The two rules contradict each other', 'He may use the gym', 'He may not', 'He is too small'], 'From the first follows gym, from the second not gym. Rules that contradict each other are found by people like you, or by a lawyer, later, for more money.'),
   order('Simplify step by step: ¬(p → q)', ['¬(p → q)', '¬(¬p ∨ q)', '¬¬p ∧ ¬q', 'p ∧ ¬q'], 'The promise is broken if p happened and q did not. You knew that already, now you have calculated it.'),
-  pick('An alarm should ring “if a door is open and nobody is at home”. Code: `~if (!(doorClosed || someoneHome)) alarm();` Is that right?', ['Yes, De Morgan: not closed and nobody home', 'No, it rings all the time', 'No, it never rings', 'Only at night'], '¬(closed ∨ home) ≡ ¬closed ∧ ¬home. Correct, only hard to read.'),
+  pick('An alarm should ring “if a door is open and nobody is at home”. Code: `if (!(doorClosed || someoneHome)) alarm();` Is that right?', ['Yes, De Morgan: not closed and nobody home', 'No, it rings all the time', 'No, it never rings', 'Only at night'], '¬(closed ∨ home) ≡ ¬closed ∧ ¬home. Correct, only hard to read.'),
   value('A settings page has 8 independent switches. How many combinations would you have to test to try everything?', 256, '2⁸ = 256. With 20 switches, more than a million. That is why every new switch is a cost, not a gift.'),
   pick('“All users have confirmed their email.” The table has 40,000 users. How do you check it with **one** short query?', ['Look for one who has not', 'Print all 40,000 and read them', 'Look at the first 100', 'Ask the users'], 'The opposite of “all have” is “there is one who has not”. If the search finds nobody, everybody has.'),
 );

@@ -1,6 +1,8 @@
 import type { BinOp, Cls as Class, Expr, Fn, Program, Stmt, Ty } from './ast.ts';
 import { eachExpr, eachStmt, exprsOf, lineOf } from './ast.ts';
-import { check, fieldOf, key, usesNodes, wayOf, type Info } from './check.ts';
+import { check, fieldOf, key, usedNodes, usesNodes, wayOf, type Info } from './check.ts';
+import { MOLD } from './molds.ts';
+import { paint } from './paint.ts';
 import { CodeError } from './parse.ts';
 
 export type LangId = 'plain' | 'ts' | 'py' | 'go' | 'java' | 'cs' | 'php' | 'rust';
@@ -327,7 +329,8 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
           if (want.k === 'obj') return handed(x, f!, i);
           return pass(x, want, !!info.touched.get(e.f)?.has(f.params[i]!.n));
         });
-        if (arena && needsArena(e.f)) args.unshift([va('nodes')]);
+        // The box with all nodes comes last. By then Rust has read everything else out of it.
+        if (arena && needsArena(e.f)) args.push([va('nodes')]);
         return [fnc(fname(e.f)), ...paren(join(args))];
       }
       case 'fn':
@@ -516,6 +519,8 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
       case 'rust':
         return [...ex(e.args[0]!, 12), p('.'), fnc(e.f, e.id), ...paren(join(args.slice(1)))];
       default:
+        // Go has min and max, but abs only for decimals.
+        if (lang === 'go' && e.f === 'abs' && e.args[0]!.ty?.k !== 'dbl') return [fnc('max', e.id), ...paren(join([args[0]!, [op('-'), ...ex(e.args[0]!, 12)]]))];
         return [fnc(e.f, e.id), ...paren(join(args))];
     }
   };
@@ -632,7 +637,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
       case 'py':
         return dot(q ? 'popleft' : 'pop');
       case 'java':
-        return dot(q ? 'poll' : 'pop');
+        return dot(q ? 'poll' : k === 'list' ? 'removeLast' : 'pop');
       case 'cs':
         return dot(q ? 'Dequeue' : 'Pop');
       case 'php':
@@ -653,7 +658,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
       if (lang === 'plain') return [kw('new '), typ('Node'), ...paren(join(args))];
       if (lang === 'py') return [typ(n), ...paren(join(args))];
       if (lang === 'go') return [op('&'), typ(n), p('{'), va('Val'), p(': '), ...args[0]!, p('}')];
-      if (lang === 'rust') return [fnc('new_node'), ...paren(join([[va('nodes')], ...args]))];
+      if (lang === 'rust') return [fnc('new_node'), ...paren(join([...args, [va('nodes')]]))];
       return nw(n, ...args);
     }
     if (e.of === 'arr' || e.of === 'grid') {
@@ -828,9 +833,34 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
     return yes;
   };
 
-  const stmt = (s: Stmt): void => {
+  /** Go has no pop. Before a line that takes something off, it is taken off, in lines of their own. */
+  let taken = 0;
+  const takeFirst = (e: Expr): Expr => {
+    if (e.e === 'meth' && e.m === 'pop') {
+      const base = e.a.ty?.k === 'queue' ? 'next' : 'last';
+      const n = `${base}${++taken > 1 ? taken : ''}`;
+      const to: Expr = { id: e.id, e: 'var', n, ty: e.ty };
+      stmt({ id: 0, s: 'assign', op: '=', to, v: e, decl: true });
+      return to;
+    }
+    const x = { ...e } as Record<string, unknown>;
+    for (const [k, v] of Object.entries(x)) {
+      if (Array.isArray(v)) x[k] = v.map((y: Expr) => takeFirst(y));
+      else if (v && typeof v === 'object' && 'e' in v) x[k] = takeFirst(v as Expr);
+    }
+    return x as unknown as Expr;
+  };
+  const stmt = (s0: Stmt): void => {
+    const s = lang === 'go' && s0.s === 'print' ? { ...s0, parts: s0.parts.map((x) => (typeof x === 'string' ? x : { ...x, x: takeFirst(x.x) })) } : s0;
     switch (s.s) {
       case 'assign': {
+        // C# takes the last thing off a list in two steps.
+        if (lang === 'cs' && s.v.e === 'meth' && s.v.m === 'pop' && s.v.a.ty?.k === 'list') {
+          const a = ex(s.v.a, 12);
+          out([...(s.decl ? [typ(ty(s.hint ?? s.v.ty ?? { k: 'int' })), p(' ')] : []), ...ex(s.to), op(' = '), ...a, p('[^'), num('1'), p('];')], s.id);
+          out([...a, p('.'), fnc('RemoveAt'), p('('), ...a, p('.'), va('Count'), op(' - '), num('1'), p(');')], s.id);
+          return;
+        }
         // Go takes an item off in two steps.
         if (lang === 'go' && s.v.e === 'meth' && s.v.m === 'pop') {
           const a = ex(s.v.a);
@@ -847,15 +877,24 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
           const cell = (x: Expr): Tok[] => {
             if (of.k !== 'arr' || x.e !== 'new') return ex(x);
             const inside = join(x.args.map((y) => ex(y)));
-            if (lang === 'cs') return [kw('new'), p('[] { '), ...inside, p(' }')];
+            if (lang === 'cs') return x.args.length ? [kw('new'), p('[] { '), ...inside, p(' }')] : [kw('new '), typ(ty(of.of)), p('['), num('0'), p(']')];
+            if (lang === 'rust') return [fnc('vec!'), p('['), ...inside, p(']')];
             return lang === 'java' || lang === 'go' ? [p('{'), ...inside, p('}')] : [p('['), ...inside, p(']')];
           };
           const items = join(s.v.args.map(cell));
           if (lang === 'java') v = [p('{'), ...items, p('}')];
           if (lang === 'go') v = [typ(ty(s.hint)), p('{'), ...items, p('}')];
           if (lang === 'cs') v = [p('{ '), ...items, p(' }')];
-          if (lang === 'rust') v = [p('['), ...items, p(']')];
-          if (lang === 'rust' && of.k === 'str' && s.v.args.every((x) => x.e === 'str') && s.to.e === 'var') quoted.add(s.to.n);
+          // A table in Rust is a list of lists. The rows may have different lengths, and it can be handed over.
+          if (lang === 'rust') v = of.k === 'arr' ? [fnc('vec!'), p('['), ...items, p(']')] : [p('['), ...items, p(']')];
+          if (lang === 'rust' && of.k === 'str' && s.v.args.every((x) => x.e === 'str') && s.to.e === 'var') {
+            // Whoever gets the list handed over wants texts that belong to somebody.
+            const n = s.to.n;
+            let given = false;
+            eachStmt(cur.body, (y) => exprsOf(y).forEach((top) => eachExpr(top, (e) => (given ||= e.e === 'call' && e.args.some((a) => a.e === 'var' && a.n === n)))));
+            if (given) v = [...v, p('.'), fnc('map'), p('('), typ('String'), p('::'), fnc('from'), p(')')];
+            else quoted.add(n);
+          }
         }
         if (lang === 'go' && s.v.e === 'fn' && s.v.f === 'num') return void out([...ex(s.to), p(', '), va('_'), op(s.decl ? ' := ' : ' = '), ...v], s.id);
         if (lang === 'rust' && (s.v.e === 'field' || (s.v.e === 'idx' && !(s.v.a.e === 'var' && (quoted.has(s.v.a.n) || chars.has(s.v.a.n))))) && s.v.ty?.k === 'str') v = owned(s.v, v);
@@ -895,6 +934,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         if (lang === 'ts' || lang === 'php') return void out([p('['), ...a, p(', '), ...b, p(']'), op(' = '), p('['), ...b, p(', '), ...a, p('];')], s.id);
         if (lang === 'cs') return void out([p('('), ...a, p(', '), ...b, p(')'), op(' = '), p('('), ...b, p(', '), ...a, p(');')], s.id);
         if (lang === 'rust' && s.a.e === 'idx' && s.b.e === 'idx') return void out([...ex(s.a.a), p('.'), fnc('swap'), ...paren(join([ix(s.a.i), ix(s.b.i)])), p(';')], s.id);
+        if (lang === 'java' && s.a.e === 'idx' && s.b.e === 'idx' && s.a.a.ty?.k === 'list') return void out([typ('Collections'), p('.'), fnc('swap'), ...paren(join([ex(s.a.a), ex(s.a.i), ex(s.b.i)])), p(';')], s.id);
         // Two swaps next to each other need two names.
         let level = ind;
         let n = 1;
@@ -915,6 +955,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         if (s.m === 'pop') {
           const q = k === 'queue';
           if (lang === 'go') return void out([...a, op(' = '), ...a, ...(q ? [p('['), num('1'), op(':'), p(']')] : [p('['), op(':'), fnc('len'), ...paren(a), op('-'), num('1'), p(']')])], s.id);
+          if (lang === 'cs' && k === 'list') return void out([...a, p('.'), fnc('RemoveAt'), p('('), ...a, p('.'), va('Count'), op(' - '), num('1'), p(');')], s.id);
           const call = method({ id: s.id, e: 'meth', m: 'pop', a: s.a, args: [] });
           // Nobody looks at what comes out, so nothing has to be unwrapped.
           const plain = lang === 'ts' ? call.slice(0, -1) : lang === 'rust' ? call.slice(0, -3) : call;
@@ -982,6 +1023,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         if (lang === 'java' && cur.ret.k === 'arr' && s.v.e === 'new' && s.v.of === 'list') v = [kw('new '), typ(ty(cur.ret)), p('{'), ...join(s.v.args.map((x) => ex(x))), p('}')];
         if (lang === 'cs' && cur.ret.k === 'arr' && s.v.e === 'new' && s.v.of === 'list') v = [kw('new '), typ(ty(cur.ret)), p(' { '), ...join(s.v.args.map((x) => ex(x))), p(' }')];
         if (lang === 'rust' && cur.ret.k === 'str' && s.v.e === 'field') v = owned(s.v, v);
+        if (lang === 'rust' && 'of' in cur.ret && s.v.e === 'var' && refs.has(s.v.n) && cur.params.some((x) => x.n === (s.v as { n: string }).n)) v = [...v, p('.'), fnc('to_vec'), p('()')];
         if (lang === 'rust') v = boxed(s.v, cur.ret, v);
         if (lang === 'rust' && cur.ret.k === 'str' && (s.v.e === 'str' || (s.v.e === 'var' && cur.params.some((x) => x.n === (s.v as { n: string }).n)))) v = [...v, p('.'), fnc('to_string'), p('()')];
         out([kw('return '), ...v, ...semi], s.id);
@@ -1465,6 +1507,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
 
   const one = (f: Fn, n: number) => {
     cur = f;
+    taken = 0;
     chars = new Set();
     refs = new Set(f.params.map((x) => x.n));
     if (n) out([]);
@@ -1493,7 +1536,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         }
       }
     });
-    if (arena && needsArena(f.name)) params.unshift([va('nodes'), p(': '), typ(makesNodes.has(f.name) ? '&mut Vec<Node>' : changesNodes.has(f.name) ? '&mut [Node]' : '&[Node]')]);
+    if (arena && needsArena(f.name)) params.push([va('nodes'), p(': '), typ(makesNodes.has(f.name) ? '&mut Vec<Node>' : changesNodes.has(f.name) ? '&mut [Node]' : '&[Node]')]);
     const name = fnc(fname(f.name));
     const list = paren(join(params));
     const ret = ty(f.ret);
@@ -1533,6 +1576,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
   const others = prog.fns.filter((f) => f !== main);
   const start = () => {
     cur = main;
+    taken = 0;
     chars = new Set();
     refs = new Set();
   };
@@ -1543,6 +1587,14 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
     rust: [kw('fn '), fnc('main'), p('() {')],
   };
   const some = (prog.classes ?? []).length > 0;
+  /** What Node(5) and Tree(5) are made from. In the lessons it is shown once, in a whole file always. */
+  const molds = (): Line[] => (whole ? usedNodes(prog).flatMap((k, i) => [...(i ? [{ ind: 0, toks: [] }] : []), ...MOLD[lang as Exclude<LangId, 'plain'>][k].split('\n').map((l) => ({ ind: (l.length - l.trimStart().length) / 4, toks: paint(l.trimStart(), lang as Exclude<LangId, 'plain'>) }))]) : []);
+  const putMolds = (before: boolean) => {
+    const all = molds();
+    if (all.length) lines.push(...(before ? [] : [{ ind: 0, toks: [] }]), ...all, ...(before ? [{ ind: 0, toks: [] }] : []));
+  };
+  /** Rust keeps all nodes in one box, and hands it to whoever needs them. */
+  const box0 = () => arena && out([kw('let '), va('nodes'), op(' = '), op('&'), kw('mut '), typ('Vec'), p('::'), fnc('new'), p('();')]);
   if (whole && lang === 'php') (out([kw('<?php')]), out([]));
   const goTop = lines.length;
   if (whole && lang === 'go') (out([kw('package '), va('main')]), out([]), out([kw('import '), str('"fmt"')]), out([]));
@@ -1558,12 +1610,14 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
     close();
     ind--;
     close();
+    putMolds(false);
     if (some) (out([]), allClasses());
-    if (/\b(List|Map|Set|Deque|Arrays|HashMap|ArrayList)\b/.test(text(lines))) lines.splice(at, 0, { ind: 0, toks: [kw('import '), va('java.util.*'), p(';')] }, { ind: 0, toks: [] });
+    if (/\b(List|Map|Set|Deque|Arrays|HashMap|ArrayList|Collections)\b/.test(text(lines))) lines.splice(at, 0, { ind: 0, toks: [kw('import '), va('java.util.*'), p(';')] }, { ind: 0, toks: [] });
     return lines;
   }
   // C# wants the running part first and the classes at the end. Everywhere else they come first.
   const late = lang === 'cs';
+  if (!late) putMolds(true);
   if (some && !late) {
     allClasses();
     if (others.length || main.body.length) out([]);
@@ -1574,13 +1628,17 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
   const head = heads[lang];
   if (head && (whole || others.length) && (main.body.length || whole)) {
     out(head);
+    ind++;
+    box0();
+    ind--;
     inner(main.body);
     close();
-  } else main.body.forEach(stmt);
+  } else (box0(), main.body.forEach(stmt));
   if (some && late) {
     if (others.length || main.body.length) out([]);
     allClasses();
   }
+  if (late) putMolds(false);
   if (lang === 'go' && whole) {
     const code = text(lines);
     const more = ['strconv', 'strings'].filter((x) => code.includes(`${x}.`));

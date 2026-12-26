@@ -16,6 +16,8 @@ export function ask(engine: SqlJsStatic, setup: string, q: string): Answer {
     const all = db.exec(q);
     const last = all.at(-1);
     if (!last) return { cols: [], rows: [], changed: db.getRowsModified() };
+    // The plan of a query comes with three columns of numbers that say nothing to a person.
+    if (last.columns.join() === 'id,parent,notused,detail') return { cols: ['plan'], rows: last.values.map((r) => [String(r[3])]) };
     return { cols: last.columns, rows: last.values.map((r) => r.map((v) => (v instanceof Uint8Array ? 'data' : v))) };
   } catch (e) {
     return { cols: [], rows: [], error: e instanceof Error ? e.message : String(e) };

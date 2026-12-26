@@ -12,6 +12,8 @@ export type Block =
   | { b: 'code'; src: string; out: boolean; cap?: string }
   /** Code exactly as written. */
   | { b: 'raw'; code: string; paint: Paint; file?: string; out?: string; /** What somebody types while it runs. */ input?: string }
+  /** Something that a person says or writes: a letter, a customer talking, an offer. It wraps like normal text. */
+  | { b: 'said'; t: string }
   /** Only for students of one language. */
   | { b: 'by'; on: Partial<Record<Real, Block[]>> }
   | { b: 'key'; t: string }
@@ -28,6 +30,10 @@ export type Block =
   | { b: 'web'; html: string; css?: string; js?: string; h?: number; only?: boolean }
   /** A drawing: charts, curves, circles. See draw.ts. */
   | { b: 'draw'; w: number; h: number; svg: string; cap?: string }
+  /** Screens of phones, next to each other. See phone.ts. */
+  | { b: 'phone'; screens: { name?: string; html: string }[] }
+  /** A processor that runs this program step by step. See lang/cpu.ts. `cells` are the parts of the memory to show. */
+  | { b: 'cpu'; code: string; mem?: Record<number, number>; cells?: [from: number, to: number]; stack?: boolean }
   /** Boxes and lines: networks, classes, tables, systems. Places are columns and rows, starting at 0. */
   | { b: 'graph'; nodes: Dot[]; edges: Edge[]; cap?: string };
 
@@ -130,6 +136,7 @@ export const code = (src: string, cap?: string): Block => ({ b: 'code', src, out
 /** Code without its output. */
 export const quiet = (src: string, cap?: string): Block => ({ b: 'code', src, out: false, cap });
 export const raw = (paint: Paint, code: string, more: { file?: string; out?: string; input?: string } = {}): Block => ({ b: 'raw', code, paint, ...more });
+export const said = (t: string): Block => ({ b: 'said', t });
 export const by = (on: Partial<Record<Real, (Block | string)[]>>): Block => ({ b: 'by', on: Object.fromEntries(Object.entries(on).map(([l, x]) => [l, x!.map((y) => (typeof y === 'string' ? { b: 'p', t: y } : y))])) as Partial<Record<Real, Block[]>> });
 export const key = (t: string): Block => ({ b: 'key', t });
 export const careful = (t: string): Block => ({ b: 'careful', t });
@@ -156,6 +163,8 @@ export const fillweb = (q: string, paint: 'html' | 'css' | 'js', code: string, w
 export const web = (html: string, css?: string, more: { js?: string; h?: number } = {}): Block => ({ b: 'web', html, css, ...more });
 /** Only the picture, without its code. */
 export const picture = (html: string, css?: string, h?: number): Block => ({ b: 'web', html, css, h, only: true });
+/** A program for the small processor. `mem` is what is in its memory at the start: { 10: [3, 5, 8] } fills the cells 10 to 12. */
+export const cpu = (code: string, more: { mem?: Record<number, number[]>; cells?: [number, number]; stack?: boolean } = {}): Block => ({ b: 'cpu', code, ...more, mem: Object.fromEntries(Object.entries(more.mem ?? {}).flatMap(([at, list]) => list.map((n, i) => [Number(at) + i, n]))) });
 export const graph = (nodes: Dot[], edges: Edge[], cap?: string): Block => ({ b: 'graph', nodes, edges, cap });
 export const bug = (q: string, src: string, why: string): Task => ({ t: 'bug', q, src, why });
 export const order = (q: string, items: string[], why: string): Task => ({ t: 'order', q, items, why });

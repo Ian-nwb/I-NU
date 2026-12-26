@@ -1196,6 +1196,9 @@ code {
   white-space: nowrap;
   border-bottom: 1px solid #ffffff1c;
 }
+.result :is(th, td):last-child {
+  padding-right: 0;
+}
 .result th {
   color: var(--gold);
   font-weight: 650;
@@ -1203,6 +1206,9 @@ code {
 }
 .result .num {
   text-align: right;
+}
+.result .plan {
+  white-space: normal;
 }
 .result .null {
   color: var(--chalk-2);
@@ -1388,6 +1394,373 @@ code {
 .graph figcaption {
   font-size: 0.92rem;
   color: var(--ink-2);
+}
+
+/* What somebody says or writes. */
+blockquote {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.7rem 0.9rem;
+  border-left: 4px solid var(--gold);
+  border-radius: 0 8px 8px 0;
+  background: var(--paper-2);
+  color: var(--ink);
+}
+blockquote p {
+  min-height: 0.5em;
+}
+blockquote .in {
+  padding-left: 1rem;
+}
+
+/* A processor to watch. */
+.cpu {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.6rem;
+  border-radius: 10px;
+  background: var(--hole);
+}
+.cpu .code {
+  font-size: 0.86rem;
+}
+.cpu .lines {
+  padding: 0.6rem 0.2rem;
+}
+.cpu .ln {
+  padding-right: 0.5rem;
+  padding-left: calc(var(--i, 0) * var(--tab) + 2.8ch);
+  border-left: 4px solid transparent;
+}
+.cpu .now {
+  border-left-color: var(--gold);
+  background: #f2b71f2e;
+}
+.cpu .cells {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.35rem;
+}
+.cpu .cells > div {
+  flex: 1 1 2.6rem;
+  min-width: 0;
+  display: grid;
+  gap: 0.1rem;
+}
+.cpu .cells small {
+  min-height: 1.2em;
+  text-align: center;
+  font: 600 0.8rem/1.2 var(--mono);
+  color: var(--ink-2);
+}
+.cpu .cells b {
+  padding: 0.35rem 0.2rem;
+  text-align: center;
+  border-radius: 5px;
+  background: var(--paper);
+  font: 600 0.92rem/1.3 var(--mono);
+}
+.cpu .hit b {
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+.cpu .regs b {
+  font-size: 1rem;
+  box-shadow: inset 0 0 0 2px var(--ink-2);
+}
+.cpu .pile > div {
+  flex: 0 1 3.2rem;
+}
+.cpu .pile > span,
+.cpu .pile > em {
+  padding: 0.35rem 0.2rem;
+  font-size: 0.92rem;
+  font-style: normal;
+  color: var(--ink-2);
+}
+.cpu > p {
+  min-height: 3em;
+}
+.cpu .keys {
+  display: flex;
+  gap: 0.4rem;
+}
+.cpu .keys button {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+}
+.cpu .keys .main {
+  flex: 1.5;
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+.cpu .keys button:disabled {
+  opacity: 0.45;
+}
+
+/* Screens of phones. A phone is lit from inside, so it looks the same by day and by night. */
+.phones {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.phones > div {
+  flex: 0 1 14.5rem;
+  min-width: 0;
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+}
+.phones.n2 > div {
+  flex-basis: 11.5rem;
+}
+.phones.n3 > div {
+  flex-basis: 9rem;
+}
+.phones figcaption {
+  text-align: center;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+.phone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  min-height: 11rem;
+  padding: 0.8em 0.7em 1em;
+  border: 5px solid #1c2336;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #fbfbff;
+  color: #1b1d29;
+  font: 500 0.86rem/1.35 var(--text);
+}
+.phones.n2 .phone {
+  font-size: 0.76rem;
+  min-height: 10rem;
+}
+.phones.n3 .phone {
+  font-size: 0.68rem;
+  min-height: 9rem;
+  border-width: 4px;
+  border-radius: 16px;
+}
+.phone p {
+  margin: 0;
+  hyphens: auto;
+}
+.phone .big {
+  font-size: 1.5em;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.phone .small {
+  font-size: 0.88em;
+}
+.phone .mid {
+  text-align: center;
+}
+.phone .gray {
+  color: #5c6178;
+}
+.phone .red {
+  color: #b3223a;
+}
+.phone header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4em;
+  margin: -0.8em -0.7em 0.2em;
+  padding: 0.75em 0.8em 0.65em;
+  background: #2f57c4;
+  color: #fff;
+}
+.phone header i,
+.phone .item > i {
+  font-style: normal;
+  font-weight: 700;
+}
+.phone button {
+  align-self: flex-start;
+  padding: 0.5em 0.95em;
+  border: 1.5px solid #2f57c4;
+  border-radius: 2em;
+  background: #2f57c4;
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  pointer-events: none;
+}
+.phone button.line {
+  background: none;
+  color: #2f57c4;
+}
+.phone button.red {
+  background: #b3223a;
+  border-color: #b3223a;
+  color: #fff;
+}
+.phone button.off {
+  background: #dcdfe9;
+  border-color: #dcdfe9;
+  color: #6b7088;
+}
+.phone button.wide {
+  align-self: stretch;
+}
+.phone label {
+  display: block;
+  padding: 0.3em 0.65em 0.4em;
+  border: 1.5px solid #7a8099;
+  border-radius: 6px;
+}
+.phone label.bad {
+  border-color: #b3223a;
+}
+.phone label small,
+.phone .item small {
+  display: block;
+  font-size: 0.84em;
+  color: #5c6178;
+}
+.phone label.bad small {
+  color: #b3223a;
+}
+.phone label span {
+  display: block;
+}
+.phone .item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5em;
+  padding-bottom: 0.45em;
+  border-bottom: 1px solid #dcdfe9;
+}
+.phone .card {
+  display: grid;
+  gap: 0.4em;
+  padding: 0.65em 0.75em;
+  border-radius: 10px;
+  background: #e8edfb;
+}
+.phone .card .item:last-child {
+  border: 0;
+  padding: 0;
+}
+.phone .across {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.phone .across.between {
+  justify-content: space-between;
+}
+.phone .across.even {
+  justify-content: space-evenly;
+}
+.phone .across.mid {
+  justify-content: center;
+}
+.phone .fab {
+  position: absolute;
+  right: 0.8em;
+  bottom: 0.9em;
+  display: grid;
+  place-items: center;
+  width: 2.5em;
+  height: 2.5em;
+  border-radius: 0.8em;
+  background: #f2b71f;
+  color: #2e2000;
+  font-weight: 750;
+}
+.phone footer {
+  display: flex;
+  margin: auto -0.7em -1em;
+  border-top: 1px solid #dcdfe9;
+  background: #eef1fa;
+}
+.phone footer span {
+  flex: 1;
+  padding: 0.7em 0.1em;
+  text-align: center;
+  font-size: 0.88em;
+}
+.phone footer .on {
+  font-weight: 750;
+  color: #23408f;
+  box-shadow: inset 0 3px #2f57c4;
+}
+.phone .check {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.phone .check i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.35em;
+  height: 1.35em;
+  border: 1.5px solid #5c6178;
+  border-radius: 4px;
+  font: 700 0.85em/1 var(--text);
+}
+.phone .check.on i {
+  background: #2f57c4;
+  border-color: #2f57c4;
+  color: #fff;
+}
+.phone .wait {
+  display: grid;
+  place-items: center;
+  gap: 0.5em;
+  padding: 1.2em 0;
+  color: #5c6178;
+}
+.phone .wait i {
+  width: 2em;
+  height: 2em;
+  border: 3px solid #d3daf0;
+  border-top-color: #2f57c4;
+  border-radius: 50%;
+}
+.phone .snack {
+  margin-top: auto;
+  padding: 0.6em 0.8em;
+  border-radius: 6px;
+  background: #1b1d29;
+  color: #fff;
+}
+.phone .box {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: #2f57c4;
+  color: #fff;
+  font-weight: 650;
+}
+.phone .box.r {
+  background: #b3223a;
+}
+.phone .box.g {
+  background: #f2b71f;
+  color: #2e2000;
+}
+.phone .box.s {
+  background: #dcdfe9;
+  color: #1b1d29;
 }
 
 /* Charts, curves and circles, in the colors of the theme. */
@@ -1828,6 +2201,11 @@ code {
   content: counter(n);
   font-family: var(--display);
   font-weight: 800;
+}
+.chosen span,
+.pool span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .chosen li > * {
   min-height: 2.75rem;

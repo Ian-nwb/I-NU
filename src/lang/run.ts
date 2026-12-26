@@ -547,8 +547,10 @@ export function run(p: Program, name: string, json: unknown[], { record = false,
         return;
       case 'print': {
         mark(s.id, env, f);
-        for (const x of s.parts) said += typeof x === 'string' ? x : printed(ev(x.x, env, f), x.x.ty, lang, x.dp);
-        if (s.nl) said += '\n';
+        // First everything is worked out, then the line is written. A call in it may write lines of its own before that.
+        let line = '';
+        for (const x of s.parts) line += typeof x === 'string' ? x : printed(ev(x.x, env, f), x.x.ty, lang, x.dp);
+        said += s.nl ? `${line}\n` : line;
         if (said.length > 4000) throw new Stop('It never stops printing');
         return;
       }
@@ -573,6 +575,6 @@ export function run(p: Program, name: string, json: unknown[], { record = false,
 }
 
 /** Runs the main part of a program and gives back what it printed. */
-export const output = (p: Program, lang: LangId, limit = 5000): Result => run(p, 'main', [], { lang, limit });
+export const output = (p: Program, lang: LangId, limit = 60_000): Result => run(p, 'main', [], { lang, limit });
 
 export { isNode };

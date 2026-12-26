@@ -16,4 +16,12 @@ CREATE TABLE sales (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES custo
 INSERT INTO sales VALUES (1,1,'2026-06-01'),(2,2,'2026-06-01'),(3,1,'2026-06-02'),(4,3,'2026-06-03'),(5,NULL,'2026-06-03');
 CREATE TABLE lines (sale_id INTEGER REFERENCES sales(id), product_id INTEGER REFERENCES products(id), qty INTEGER NOT NULL, PRIMARY KEY (sale_id, product_id));
 INSERT INTO lines VALUES (1,1,3),(1,5,2),(2,2,2),(3,1,5),(3,6,10),(4,4,1),(4,5,1),(5,3,4);`,
+  /** A coffee shop with three branches. The third one has not opened yet, and somebody has no branch. */
+  cafe: `
+CREATE TABLE branches (id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT);
+INSERT INTO branches VALUES (1,'Sampaloc','Manila'),(2,'Katipunan','Quezon City'),(3,'Lahug','Cebu');
+CREATE TABLE staff (id INTEGER PRIMARY KEY, name TEXT NOT NULL, job TEXT, pay INTEGER, boss_id INTEGER REFERENCES staff(id), branch_id INTEGER REFERENCES branches(id));
+INSERT INTO staff VALUES (1,'Caring','owner',60000,NULL,1),(2,'Ana','manager',38000,1,1),(3,'Ben','manager',36000,1,2),(4,'Carla','barista',22000,2,1),(5,'Dan','barista',21000,2,1),(6,'Ella','barista',22000,3,2),(7,'Franz','cashier',19000,3,2),(8,'Gigi','cashier',18000,1,NULL);
+CREATE TABLE orders (id INTEGER PRIMARY KEY, branch_id INTEGER NOT NULL REFERENCES branches(id), staff_id INTEGER REFERENCES staff(id), day TEXT NOT NULL, total INTEGER NOT NULL);
+INSERT INTO orders VALUES (1,1,4,'06-01',240),(2,1,4,'06-01',180),(3,2,6,'06-01',320),(4,1,5,'06-02',150),(5,2,7,'06-02',90),(6,2,6,'06-02',410),(7,1,4,'06-03',300),(8,1,5,'06-03',260),(9,2,6,'06-03',180),(10,1,4,'06-04',120),(11,2,7,'06-04',340),(12,1,5,'06-05',520),(13,2,6,'06-05',210),(14,1,NULL,'06-05',95);`,
 };

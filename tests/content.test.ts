@@ -9,6 +9,7 @@ import { SUBJECT } from '../src/content/curriculum.ts';
 import { MAKERS } from '../src/content/fop/tests.ts';
 import { forLang, type Page, type Task } from '../src/content/types.ts';
 import { LANG, ORDER, say, VARS } from '../src/content/words.ts';
+import { runAsm } from '../src/lang/cpu.ts';
 import { cut, holed, holedCode, plainLines, put, ran } from '../src/lang/variants.ts';
 import type { Real } from '../src/state/save.ts';
 
@@ -127,6 +128,37 @@ describe.each([...COURSES.values()].map((c) => [SUBJECT.get(c.id)!.title, c] as 
       expect.soft(right, `${where}\n${put(c, [])}`).not.toMatch(/^error/);
       c.holes.forEach((options, i) => options.forEach((o, k) => k && expect.soft(same(t.db!, put(c, c.holes.map((_, j) => (j === i ? k : 0)))), `${where}: "${o}" gives the same answer\n${t.code}`).not.toBe(right)));
     }
+  });
+  test('the small processor runs every program to its end', () => {
+    const all = [...pagesOf(COURSE), ...COURSE.classes.flatMap((c) => (c.quiz ?? []).map((x, i) => ({ where: `${c.id} quiz ${i + 1}`, page: (typeof x === 'function' ? x(seeded(i + 1)) : x) as Page })))];
+    const prints = (code: string, mem?: Record<number, number>) => {
+      try {
+        return runAsm(code, mem).out.join('\n');
+      } catch (e) {
+        return `error: ${(e as Error).message}`;
+      }
+    };
+    for (const { where, page } of all) {
+      for (const b of blocksOf(page, 'java')) {
+        if (b.b === 'cpu') expect.soft(prints(b.code, b.mem), `${where}\n${b.code}`).not.toMatch(/^error/);
+        if (b.b === 'raw' && b.paint === 'asm' && b.out !== undefined) expect.soft(prints(b.code), `${where}\n${b.code}`).toBe(b.out);
+      }
+      const t = page as Task;
+      if (t.t !== 'fillraw' || t.paint !== 'asm') continue;
+      const c = cut(t.code);
+      const right = prints(put(c, []));
+      expect.soft(right, `${where}\n${put(c, [])}`).not.toMatch(/^error/);
+      if (t.out !== undefined) expect.soft(right, where).toBe(t.out);
+      c.holes.forEach((options, i) => options.forEach((o, k) => k && expect.soft(prints(put(c, c.holes.map((_, j) => (j === i ? k : 0)))), `${where}: "${o}" gives the same answer\n${t.code}`).not.toBe(right)));
+    }
+  });
+  test('text that may not wrap is short enough for a phone', () => {
+    const all = [...pagesOf(COURSE), ...COURSE.classes.flatMap((c) => (c.quiz ?? []).filter((x) => typeof x !== 'function').map((page) => ({ where: `${c.id} quiz`, page: page as Page })))];
+    for (const { where, page } of all) for (const lang of ORDER) for (const b of blocksOf(page, lang)) if (b.b === 'raw' && b.paint === 'txt') for (const l of b.code.split('\n')) expect.soft(l.length, `${where}: ${l}`).toBeLessThanOrEqual(42);
+  });
+  test('titles are plain text', () => {
+    for (const c of COURSE.classes) expect.soft(c.title + c.goal, c.id).not.toMatch(/`|\*\*/);
+    for (const { where, page } of pagesOf(COURSE)) if (page.t === 'note') expect.soft(page.title, where).not.toMatch(/`|\*\*/);
   });
   test('the plan holds together', () => {
     const ids = [...COURSE.classes.map((c) => c.id), ...COURSE.tests.map((t) => t.id)];

@@ -3,10 +3,10 @@
  *   node --experimental-transform-types scripts/check-code.ts [java,py,…] [fop,ipr,…]
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { programs, raws, type FoundRaw } from '../src/content/collect.ts';
+import { delimiter, dirname, join } from 'node:path';
+import { ONCE, programs, raws, type FoundRaw } from '../src/content/collect.ts';
 import { COURSES, load } from '../src/content/courses.ts';
 import { MAKERS } from '../src/content/fop/tests.ts';
 import { seeded } from '../src/content/judge.ts';
@@ -62,12 +62,42 @@ function whole({ lang, code }: FoundRaw): string {
   if (lang === 'rust' && !code.includes('fn main')) return `fn main() {\n${pad(code)}\n}\n`;
   return `${code}\n`;
 }
+/** The Kotlin compiler needs seconds to wake up. So all samples are translated at once, each in a package of its own. */
+const kotlinc = process.env.KOTLINC ?? (process.env.PATH ?? '').split(delimiter).map((p) => join(p, 'kotlinc')).find((p) => existsSync(p));
+const every = courses.flatMap((c) => raws(c)).filter((r) => langs.includes((ONCE as readonly string[]).includes(r.lang) ? 'ts' : (r.lang as Real)));
+const kotlin = every.filter((r) => r.lang === 'kotlin');
+const lib = kotlinc && join(dirname(realpathSync(kotlinc)), '..', 'lib');
+if (kotlin.length && !kotlinc) console.log('skip  kotlin: kotlinc is not installed');
+if (kotlin.length && kotlinc && lib) {
+  const at = join(dir, 'kt');
+  mkdirSync(at);
+  for (const r of kotlin) {
+    const [out, main] = apart(r.code.replace(/^import .*\n?/gm, ''), /^(@\w+|((data|sealed|enum|abstract|open|suspend|private|inline|value) )*(class|interface|object|fun) )/);
+    const imports = (r.code.match(/^import .*$/gm) ?? []).join('\n');
+    writeFileSync(join(at, `K${every.indexOf(r)}.kt`), `package k${every.indexOf(r)}\n${imports}\n${out}\n${/fun main\(/.test(out) ? main : `fun main() {\n${pad(main)}\n}`}\n`);
+  }
+  try {
+    execFileSync(kotlinc, ['-nowarn', '-cp', join(lib, 'kotlinx-coroutines-core-jvm.jar'), '-d', 'all.jar', ...kotlin.map((r) => `K${every.indexOf(r)}.kt`)], { cwd: at, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (e) {
+    bad.push(`kotlin: does not compile\n${(e as { stderr: string }).stderr.slice(0, 3000)}`);
+  }
+}
 const count: Record<string, number> = {};
-for (const [i, r] of courses.flatMap((c) => raws(c)).entries()) {
-  if (!langs.includes(r.lang === 'js' ? 'ts' : r.lang)) continue;
+for (const [i, r] of every.entries()) {
+  if (r.lang === 'kotlin') {
+    if (!lib || !existsSync(join(dir, 'kt', 'all.jar'))) continue;
+    try {
+      const got = execFileSync('java', ['-Dstdout.encoding=UTF-8', '-cp', ['all.jar', join(lib, 'kotlin-stdlib.jar'), join(lib, 'kotlinx-coroutines-core-jvm.jar')].join(delimiter), `k${i}.K${i}Kt`], { cwd: join(dir, 'kt'), env, input: r.input ?? '', encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+      if (got.trimEnd() !== r.out.trimEnd()) bad.push(`kotlin ${r.where}: the notes say ${JSON.stringify(r.out)}, it prints ${JSON.stringify(got)}\n${r.code}`);
+      else count.kotlin = (count.kotlin ?? 0) + 1;
+    } catch (e) {
+      bad.push(`kotlin ${r.where}: does not run\n${r.code}\n${String((e as { stderr?: string }).stderr).slice(0, 900)}`);
+    }
+    continue;
+  }
   const at = join(dir, `${r.lang}${i}`);
   mkdirSync(at);
-  const file = { java: 'Main.java', ts: 'main.ts', js: 'main.js', py: 'main.py', go: 'main.go', cs: 'Program.cs', php: 'main.php', rust: 'main.rs' }[r.lang];
+  const file = { java: 'Main.java', ts: 'main.ts', js: 'main.js', sh: '../main.sh', py: 'main.py', go: 'main.go', cs: 'Program.cs', php: 'main.php', rust: 'main.rs' }[r.lang];
   writeFileSync(join(at, file), whole(r));
   const run = (cmd: string, args: string[]) => execFileSync(cmd, args, { cwd: at, env, input: r.input ?? '', encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   try {
@@ -78,6 +108,7 @@ for (const [i, r] of courses.flatMap((c) => raws(c)).entries()) {
       if (r.code.includes('node:readline/promises')) continue;
       got = run(process.execPath, ['--no-warnings', '--experimental-transform-types', file]);
     }
+    if (r.lang === 'sh') got = run('bash', [file]);
     if (r.lang === 'py') got = run('python3', [file]);
     if (r.lang === 'go') got = run('go', ['run', file]);
     if (r.lang === 'php') got = run('php', [file]);

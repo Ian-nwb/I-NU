@@ -242,7 +242,7 @@ export default subject(
         note(
           'When there is no room',
           'A computer keeps numbers in boxes of a fixed size. What happens if you add 1 to the biggest number that fits into 8 bits?',
-          raw('txt', '    1111 1111     255\n  +         1       1\n  -----------\n  1 0000 0000     the 1 in front has no place\n    0000 0000     so the result is 0'),
+          raw('txt', '    1111 1111     255\n  +         1       1\n  -----------\n  1 0000 0000     the 1 has no place\n    0000 0000     so it is 0'),
           'That is an **overflow**. The number jumps back to the beginning, like the counter in an old car.',
           'In 2014 the video Gangnam Style came close to 2,147,483,647 views, the biggest number that fits into 32 bits with a sign. YouTube had to give its counter 64 bits. In 1996 a rocket exploded 40 seconds after the start because a number did not fit into 16 bits. Same mistake, different bill.',
         ),
@@ -251,7 +251,7 @@ export default subject(
           'Numbers below zero',
           'There is no minus sign in a chip. So the first bit says it: 0 for plus, 1 for minus. Then half of the values are gone for the negative ones, and a byte goes from **−128 to 127**.',
           'To turn a number into its negative, computers use a trick called **two’s complement**: flip all bits and add 1.',
-          raw('txt', '   5 = 0000 0101\nflip   1111 1010\n+ 1    1111 1011  = -5\n\n   5 + -5:\n       0000 0101\n     + 1111 1011\n     1 0000 0000   the 1 falls off, 0 is left'),
+          raw('txt', '   5 = 0000 0101\nflip   1111 1010\n+ 1    1111 1011  = -5\n\n   5 + -5:\n       0000 0101\n     + 1111 1011\n     1 0000 0000   the 1 falls off'),
           'Why so complicated? Because now minus needs no machine of its own. The part that adds can also subtract.',
         ),
         order('How do you make −5 out of 5?', ['Write 5 in binary, with 8 bits', 'Turn every 0 into 1 and every 1 into 0', 'Add 1'], 'Flip and add one. It works in both directions.'),

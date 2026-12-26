@@ -50,7 +50,7 @@ export function compare(sources: { name: string; src: string; langs?: Real[] }[]
           // Functions, then the running part, then the classes. Here all of them need a place of their own.
           const part: Record<'fns' | 'main' | 'classes', string[]> = { fns: [], main: [], classes: [] };
           let at0: keyof typeof part = 'main';
-          for (const l of text(print(progs[i]!.prog, 'cs')).split('\n')) {
+          for (const l of text(print(progs[i]!.prog, 'cs', undefined, { whole: true })).split('\n')) {
             if (at0 !== 'classes' && /^(class|interface) /.test(l)) at0 = 'classes';
             else if (at0 === 'main' && l.startsWith('static ')) at0 = 'fns';
             part[at0].push(l);

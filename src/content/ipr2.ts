@@ -51,10 +51,10 @@ $exam = new DateTimeImmutable("2026-03-16");
 echo $start->diff($exam)->days, "\\n";
 echo $exam->format("l"), "\\n";
 echo $start->modify("+1 month")->format("Y-m-d"), "\\n";`, { out: '44\nMonday\n2026-03-03' }), 'Take `DateTimeImmutable`, not `DateTime`. The old one changes itself when you calculate with it, and then the start is suddenly in March, too.'],
-          rust: ['Rust only brings clocks and durations. For calendars people take a crate, mostly `chrono` or `jiff`:', raw('txt', `let start = NaiveDate::from_ymd_opt(2026, 1, 31).unwrap();
+          rust: ['Rust only brings clocks and durations. For calendars people take a crate, mostly `chrono` or `jiff`:', raw('rust', `let start = NaiveDate::from_ymd_opt(2026, 1, 31).unwrap();
 let exam = NaiveDate::parse_from_str("2026-03-16", "%Y-%m-%d")?;
-println!("{}", (exam - start).num_days());   // 44
-println!("{}", exam.format("%A"));           // Monday`), 'What these crates do inside is not magic. They count the days since a fixed day:', raw('rust', `fn days(y: i64, m: i64, d: i64) -> i64 {
+println!("{}", (exam - start).num_days());  // 44
+println!("{}", exam.format("%A"));  // Monday`), 'What these crates do inside is not magic. They count the days since a fixed day:', raw('rust', `fn days(y: i64, m: i64, d: i64) -> i64 {
     // The year starts in March here, so that February with its moods comes last.
     let y = if m <= 2 { y - 1 } else { y };
     let in_year = (153 * ((m + 9) % 12) + 2) / 5 + d - 1;
@@ -986,7 +986,7 @@ use cart::Cart;`)],
     'save every state of your code, go back, and work with others without sending ZIP files',
     [
       note(
-        'thesis_FINAL2.zip',
+        'The file thesis_FINAL2.zip',
         'You know these names. **Git** solves this. It remembers every state that you tell it to remember, who changed what, when, and why. And you can go back to every one of them.',
         table(['Word', 'Means'], ['Repository', 'a folder that Git watches'], ['Commit', 'one saved state, with a message'], ['Branch', 'a line of commits with a name'], ['Remote', 'a copy somewhere else, for example on GitHub']),
         'Git is the tool on your computer. **GitHub** is a website that keeps copies. You can use the first without the second.',

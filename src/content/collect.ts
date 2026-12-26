@@ -10,11 +10,15 @@ export interface Found {
 }
 export interface FoundRaw {
   where: string;
-  lang: Real | 'js';
+  lang: Real | Once;
   code: string;
   out: string;
   input?: string;
 }
+/** Languages of single subjects. Nobody picks them, so their samples run once, together with TypeScript. */
+export const ONCE = ['js', 'sh', 'kotlin'] as const;
+export type Once = (typeof ONCE)[number];
+const once = (p: Paint): p is Once => (ONCE as readonly string[]).includes(p);
 const LANGS: Real[] = ['java', 'ts', 'py', 'go', 'cs', 'php', 'rust'];
 export const isTask = (p: Page): p is Task => p.t !== 'note' && p.t !== 'per';
 
@@ -52,9 +56,9 @@ export function raws(c: Course): FoundRaw[] {
   const seen = new Set<string>();
   const all: FoundRaw[] = [];
   const add = (where: string, paint: Paint, lang: Real, code: string, out?: string, input?: string) => {
-    if (out === undefined || (paint !== (lang as Paint) && !(paint === 'js' && lang === 'ts')) || seen.has(paint + code)) return;
+    if (out === undefined || (paint !== (lang as Paint) && !(once(paint) && lang === 'ts')) || seen.has(paint + code)) return;
     seen.add(paint + code);
-    all.push({ where, lang: paint === 'js' ? 'js' : lang, code, out, input });
+    all.push({ where, lang: once(paint) ? paint : lang, code, out, input });
   };
   for (const lang of LANGS)
     for (const { where, page } of [...pagesOf(c), ...c.classes.flatMap((k) => (k.quiz ?? []).flatMap((q, i) => (typeof q === 'function' ? [] : [{ where: `${k.id} quiz ${i + 1}`, page: q as Page }])))]) {

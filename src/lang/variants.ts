@@ -125,6 +125,6 @@ export function ran(src: string, lang: LangId): Ran {
     if (e instanceof CodeError) return { out: '', error: e.message };
     throw e;
   }
-  const r = output(p, lang, 3000);
+  const r = output(p, lang);
   return { out: r.out, error: r.error };
 }

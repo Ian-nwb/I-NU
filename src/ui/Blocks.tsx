@@ -4,6 +4,7 @@ import { say } from '../content/words.ts';
 import { useSave } from '../state/save.ts';
 import { Inu, Rich } from './bits.tsx';
 import { Program, Raw } from './Code.tsx';
+import { Cpu } from './Cpu.tsx';
 import { Result, Try } from './Try.tsx';
 
 const SHAPE = { start: 'Start or end', io: 'Input or output', do: 'A step', ask: 'A question' } as const;
@@ -227,6 +228,33 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
               <figure key={i} className="draw">
                 <svg viewBox={`0 0 ${b.w} ${b.h}`} role="img" aria-label={b.cap ?? 'A drawing'} dangerouslySetInnerHTML={{ __html: b.svg }} />
                 {b.cap && <figcaption>{b.cap}</figcaption>}
+              </figure>
+            );
+          case 'said':
+            return (
+              <blockquote key={i}>
+                {b.t.split('\n').map((l, n) => (
+                  <p key={n} className={/^\s/.test(l) ? 'in' : ''}>
+                    <Rich t={l.trim()} />
+                  </p>
+                ))}
+              </blockquote>
+            );
+          case 'cpu':
+            return <Cpu key={i} code={b.code} mem={b.mem} cells={b.cells} stack={b.stack} />;
+          case 'phone':
+            return (
+              <figure key={i} className={`phones n${b.screens.length}`}>
+                {b.screens.map((x, n) => (
+                  <div key={n}>
+                    <div className="phone" aria-hidden dangerouslySetInnerHTML={{ __html: x.html }} />
+                    {x.name && (
+                      <figcaption>
+                        <Rich t={x.name} />
+                      </figcaption>
+                    )}
+                  </div>
+                ))}
               </figure>
             );
           case 'flow':

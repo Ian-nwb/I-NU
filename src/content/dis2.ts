@@ -157,11 +157,11 @@ console.log(sum(100), (100 * 101) / 2);`, { out: '5050 5050' }),
       fillraw('Complete it: 2 to the power of n.', 'js', 'function power(n) {\n  if (n === 0) return [[1|0|2]];\n  return [[2 * power(n - 1)|power(n - 1) + 2]];\n}\nconsole.log(power(10));', '2⁰ is 1. And 2ⁿ is two times 2ⁿ⁻¹.', { out: '1024' }),
       note(
         'A loop has one, too',
-        'In front of every round of a loop something is always true. It is called the **invariant**. In a loop that looks for the largest number, it says: “`~best` is the largest of the numbers that I have seen so far.”',
-        list('True before the first round: only one seen, so it is the largest', 'If it was true before a round, it is true after it', 'After the last round we have seen all. So `~best` is the largest of all'),
+        'In front of every round of a loop something is always true. It is called the **invariant**. In a loop that looks for the largest number, it says: “`best` is the largest of the numbers that I have seen so far.”',
+        list('True before the first round: only one seen, so it is the largest', 'If it was true before a round, it is true after it', 'After the last round we have seen all. So `best` is the largest of all'),
         'If you do not understand your own loop, write down this sentence. Mostly you find the mistake while you are writing.',
       ),
-      pick('A loop adds up a list. What is always true before each round?', ['`~sum` is the sum of the things seen so far', '`~sum` is the sum of the whole list', '`~sum` is 0', '`~sum` is the last thing'], 'After the last round, “seen so far” is “all of them”.'),
+      pick('A loop adds up a list. What is always true before each round?', ['`sum` is the sum of the things seen so far', '`sum` is the sum of the whole list', '`sum` is 0', '`sum` is the last thing'], 'After the last round, “seen so far” is “all of them”.'),
     ],
     ['Induction: the first domino falls, and each one pushes the next.', '1 + 2 + … + n = n(n + 1) / 2', 'Without the start, the step proves nothing.', 'Recursion is induction that runs.', 'The invariant of a loop is what is true before every round.'],
     [gauss, gauss, pick('What is the induction step?', ['If it holds for n, it holds for n + 1', 'It holds for 1', 'It holds for the last number', 'It holds for the first ten numbers'], 'One domino pushes the next one.')],
@@ -262,7 +262,7 @@ const g = (x) => x * 2;
 console.log(g(f(5)), f(g(5)));`, { out: '16 13' }),
         'The order matters. First socks, then shoes.',
       ),
-      value('f(x) = 2x + 1 and g(x) = x². What is g(f(3))?', 49, 'f(3) = 7, and 7² = 49.'),
+      value('Given f(x) = 2x + 1 and g(x) = x². What is g(f(3))?', 49, 'f(3) = 7, and 7² = 49.'),
     ],
     ['A relation is a set of pairs, like a table.', 'Reflexive, symmetric, transitive: then it makes drawers.', 'Function: every input has exactly one output.', 'Injective: no sharing. Surjective: nobody left out. Bijective: can be turned around.', 'g ∘ f: first f, then g.'],
     [
@@ -288,14 +288,14 @@ console.log(g(f(5)), f(g(5)));`, { out: '16 13' }),
       value('Today is Friday. Which weekday is it in 100 days? How many days after Friday is that, from 0 to 6?', 2, '100 mod 7 = 2, because 14 × 7 = 98. Friday plus 2 is Sunday.'),
       note(
         'Where you need it',
-        list('**Even or odd**: `~n % 2 === 0`', '**Every third row** in gray: `~i % 3 === 0`', 'After the last picture comes the first: `~(i + 1) % n`', 'In which drawer of a **hash table** does it lie? `~hash % size`', '**Encryption**: RSA calculates modulo a number with 600 digits'),
+        list('**Even or odd**: `n % 2 === 0`', '**Every third row** in gray: `i % 3 === 0`', 'After the last picture comes the first: `(i + 1) % n`', 'In which drawer of a **hash table** does it lie? `hash % size`', '**Encryption**: RSA calculates modulo a number with 600 digits'),
         raw('js', `const names = ["Ana", "Ben", "Carla"];
 let i = 0;
 for (let n = 0; n < 5; n++) {
   console.log(names[i]);
   i = (i + 1) % names.length;
 }`, { out: 'Ana\nBen\nCarla\nAna\nBen' }),
-        careful('In most languages −1 % 7 is **−1**, not 6. For “one back” write `~(i - 1 + n) % n`.'),
+        careful('In most languages −1 % 7 is **−1**, not 6. For “one back” write `(i - 1 + n) % n`.'),
       ),
       fillraw('One picture back. From the first one you should land on the last one.', 'js', 'const n = 5;\nconst back = (i) => (i - 1 + [[n|1|0]]) [[%|/]] n;\nconsole.log(back(3), back(0));', 'Without the + n you would get −1, and there is no picture at that place.', { out: '2 4' }),
       note(
@@ -328,7 +328,7 @@ console.log(check("480001611234"));`, { out: '8' }),
       value('A small check: add the digits and take mod 9. What is the check digit of 7342?', 7, '7 + 3 + 4 + 2 = 16, and 16 mod 9 = 7.'),
       pick('Why is “sum of digits” a bad check for people who type?', ['It does not notice swapped digits', 'It is too slow', 'It only works for primes', 'It is too long'], '7342 and 7432 have the same sum. Swapping is the most common typing mistake. That is why the barcode multiplies by 1 and 3.'),
     ],
-    ['a mod n is the rest. Calculating like on a clock.', '`~(i + 1) % n`: after the last comes the first.', 'Euclid: (a, b) becomes (b, a mod b), until 0.', 'For primes, try up to the root.', 'Check digits find typing mistakes.'],
+    ['a mod n is the rest. Calculating like on a clock.', '`(i + 1) % n`: after the last comes the first.', 'Euclid: (a, b) becomes (b, a mod b), until 0.', 'For primes, try up to the root.', 'Check digits find typing mistakes.'],
     [modulo, modulo, commonDivisor, pick('What is −1 % 7 in JavaScript, Java and C?', ['−1', '6', '1', '0'], 'Python says 6. This difference has cost many people an evening.')],
   ),
 

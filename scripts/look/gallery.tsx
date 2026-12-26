@@ -53,7 +53,7 @@ function One({ page, id, at }: { page: Page; id: string; at: number }) {
   );
 }
 const style = document.createElement('style');
-style.textContent = `html,body,#root{height:auto;max-width:none;overflow:visible}#root{display:flex;flex-flow:column wrap;height:${q.get('h') ?? 2400}px;width:max-content;gap:10px 12px;padding:10px;align-content:flex-start}.cell{padding:0 12px;box-sizing:border-box}.cell small{color:#fff;background:#0008;padding:0 6px}*,*::before,*::after{animation-duration:.01s!important;animation-delay:0s!important}.binder strong{background-size:100% 100%!important}`;
+style.textContent = `html,body,#root{height:auto;max-width:none;overflow:visible}#root{display:flex;flex-flow:column wrap;height:${q.get('h') ?? 2400}px;width:max-content;gap:10px 12px;padding:10px;align-content:flex-start}.cell{padding:0 12px;box-sizing:border-box}.cell>small{color:#fff;background:#0008;padding:0 6px}*,*::before,*::after{animation-duration:.01s!important;animation-delay:0s!important}.binder strong{background-size:100% 100%!important}`;
 document.head.append(style);
 createRoot(document.getElementById('root')!).render(<>{list.map((x, i) => <One key={i} {...x} />)}</>);
 setTimeout(() => (document.body.dataset.ready = '1'), 1200);

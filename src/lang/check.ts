@@ -133,6 +133,9 @@ export function check(p: Program): Info {
   };
 
   let gives: Ty = ANY;
+  /** x = nil says nothing about x. The next thing that is put into it does. */
+  let empty = new Map<string, Stmt & { s: 'assign' }>();
+  let again = false;
   const walk = (body: Stmt[], outer: Map<string, Ty>) => {
     const env = new Map(outer);
     for (const s of body) {
@@ -144,10 +147,15 @@ export function check(p: Program): Info {
           s.decl = s.to.e === 'var' && s.op === '=' && !env.has(s.to.n);
           if (s.to.e === 'var') {
             if (s.decl) {
+              if (s.v.e === 'nil' && !s.hint) empty.set(s.to.n, s);
               const own = s.hint ?? v;
               env.set(s.to.n, own);
               if (s.v.e === 'new') s.v.ty = own;
-            } else info.changed.add(s.to.n);
+            } else {
+              info.changed.add(s.to.n);
+              const first = empty.get(s.to.n);
+              if (first && !first.hint && (v.k === 'node' || v.k === 'tree')) (first.hint = v), (again = true);
+            }
           }
           type(s.to, env);
           break;
@@ -206,7 +214,11 @@ export function check(p: Program): Info {
   for (const c of p.classes) for (const f of c.fields) if (f.v) (type(f.v, new Map()), f.v.e === 'new' && (f.v.ty = f.ty));
   for (const f of allFns(p)) {
     gives = f.ret;
-    walk(f.body, new Map([...f.params.map((x) => [x.n, x.ty] as const), ...(f.of ? [['this', { k: 'obj', n: f.of } as Ty] as const] : [])]));
+    do {
+      again = false;
+      empty = new Map();
+      walk(f.body, new Map([...f.params.map((x) => [x.n, x.ty] as const), ...(f.of ? [['this', { k: 'obj', n: f.of } as Ty] as const] : [])]));
+    } while (again);
   }
 
   // Who changes what they were given? Repeats, because functions pass things on.
@@ -261,9 +273,15 @@ export function check(p: Program): Info {
   return info;
 }
 
-export const usesNodes = (p: Program): boolean => {
-  let yes = false;
-  const look = (t?: Ty) => (yes ||= t?.k === 'node' || t?.k === 'tree');
-  allFns(p).forEach((f: Fn) => (f.params.forEach((x) => look(x.ty)), look(f.ret)));
-  return yes;
+/** Which kinds of nodes a program works with. */
+export const usedNodes = (p: Program): ('node' | 'tree')[] => {
+  const all = new Set<'node' | 'tree'>();
+  const look = (t?: Ty) => t && (t.k === 'node' || t.k === 'tree') && all.add(t.k);
+  allFns(p).forEach((f: Fn) => {
+    f.params.forEach((x) => look(x.ty));
+    look(f.ret);
+    eachStmt(f.body, (s) => exprsOf(s).forEach((e) => eachExpr(e, (x) => x.e === 'new' && (x.of === 'node' || x.of === 'tree') && all.add(x.of))));
+  });
+  return [...all];
 };
+export const usesNodes = (p: Program): boolean => usedNodes(p).length > 0;

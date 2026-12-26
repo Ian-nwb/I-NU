@@ -153,7 +153,7 @@ export default subject(
         note(
           'The first start',
           'Before you close the case: connect monitor and keyboard, plug the monitor into the **graphics card** and not into the board, press the button.',
-          list('The first start with new RAM can take one or two minutes, with a black screen. It is testing. Be patient', 'You see the BIOS? Congratulations, you have built a computer', 'Nothing? See class 9. And do not panic. It is a cable'),
+          list('The first start with new RAM can take one or two minutes, with a black screen. It is testing. Be patient', 'You see the BIOS? Congratulations, you have built a computer', 'Nothing? See class 10. And do not panic. It is a cable'),
         ),
         pick('The computer has a new graphics card, but the picture jerks as before. The monitor cable is plugged into the mainboard. What now?', ['Plug it into the graphics card', 'Install more RAM', 'Buy a better cable', 'Reinstall Windows'], 'It happens to one in three people. The card sits there, does nothing, and costs 20,000 pesos.'),
       ],
@@ -235,7 +235,7 @@ export default subject(
         note(
           'What Windows makes by itself',
           'If you give an empty disk to the Windows setup, it creates more than one partition:',
-          raw('txt', '+-------+------+----------------------+----------+\n|  EFI  | MSR  |     C:  Windows      | Recovery |\n| 100MB | 16MB |    the whole rest    |  ~1 GB   |\n+-------+------+----------------------+----------+'),
+          raw('txt', '+------+-----+--------------+--------+\n| EFI  | MSR | C: Windows   | Repair |\n| 100  | 16  | the whole    | ~1 GB  |\n| MB   | MB  | rest         |        |\n+------+-----+--------------+--------+'),
           'The **EFI** partition holds the boot loaders. If you delete it because it looks useless, nothing starts anymore. Ask me how I know.',
         ),
         note(
@@ -286,7 +286,7 @@ export default subject(
         note(
           'The dangerous screen',
           'If only Windows should live on this disk: delete **all** partitions of **this** disk until it says “Unallocated space”. Choose it, click Next. Windows makes the rest by itself.',
-          raw('txt', 'Name                        Total    Free\nDrive 0 Partition 1: EFI    100 MB   70 MB\nDrive 0 Partition 2         118 GB   12 GB\nDrive 1 Partition 1: DATA   931 GB   410 GB   <- hands off'),
+          raw('txt', 'Drive Part. Name    Total     Free\n  0     1   EFI    100 MB    70 MB\n  0     2          118 GB    12 GB\n  1     1   DATA   931 GB   410 GB\n            ^ hands off!'),
           careful('If there is more than one disk in the computer, pull out the others first. Then you cannot delete the wrong one, and Windows cannot put its boot loader on it.'),
         ),
         pick('There are two disks in the list. You are not sure which one has the photos. What do you do?', ['Switch off and unplug the disk with the photos', 'Delete the bigger one', 'Delete both, the photos are surely in the cloud', 'Try one and see'], 'A minute with a screwdriver, against ten years of photos.'),
@@ -540,7 +540,7 @@ export default subject(
         note(
           'The report',
           'What is not written down has never happened. A good entry in the logbook takes two minutes:',
-          raw('txt', 'Date      2026-06-12, 14:20\nDevice    PC-LAB2-07, Dell OptiPlex 3080\nReported  "goes off while working"  (Ms. Cruz)\nFound     CPU 98 C, fan full of dust\nDone      cleaned, new thermal paste\nTested    30 min full load, max. 71 C\nTime      40 min\nParts     thermal paste\nBy        J. Dela Cruz'),
+          raw('txt', 'Date      2026-06-12, 14:20\nDevice    PC-LAB2-07, Dell OptiPlex 3080\nReported  "goes off", Ms. Cruz\nFound     CPU 98 C, fan full of dust\nDone      cleaned, new thermal paste\nTested    30 min full load, max. 71 C\nTime      40 min\nParts     thermal paste\nBy        J. Dela Cruz'),
           'In three months, when PC 07 goes off again, you will look like a genius.',
         ),
         sort('Does it belong into the report?', { Yes: ['The exact error message', 'What you tried and what did not help', 'The name of the device'], No: ['That the user is a hopeless case', '“Repaired the thing”', 'What you had for lunch'] }, 'Users can read reports, too. Write everything so that you could show it to them.'),

@@ -31,8 +31,19 @@ An app for Android that also runs in the browser. It works completely offline an
 | 1 | **Intermediate Programming** | 12 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam, in seven languages |
 | 1 | **Discrete Structures 1** | 13 classes, 2 labs, 2 quizzes, a midterm and a final exam |
 | 1 | **Object-Oriented Programming** | 13 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam, in seven languages |
+| 2 | **Data Structures and Algorithms** | 15 classes, 3 labs, 2 quizzes, a midterm, a project and a final exam, in seven languages |
+| 2 | **Platform Technologies** | 12 classes, 2 labs, 2 quizzes, a midterm and a final exam |
+| 2 | **Living in the IT Era** | 10 classes, 1 lab, 2 quizzes, a midterm and a final exam |
+| 2 | **Information Management** | 12 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 2 | **Social and Professional Issues** | 12 classes, 1 lab, 2 quizzes, a midterm and a final exam |
+| 2 | **Applications Development and Emerging Technologies** | 13 classes, 1 lab, 2 quizzes, a midterm, a project and a final exam |
+| 2 | **Computer Organization and Architecture** | 12 classes, 2 labs, 2 quizzes, a midterm and a final exam |
+| 2 | **Database Systems** | 12 classes, 1 lab, 2 quizzes, a midterm, a project and a final exam |
+| 2 | **Basic Networking** | 12 classes, 2 labs, 2 quizzes, a midterm and a final exam |
+| 2 | **Web Systems and Technologies** | 13 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 2 | **Quantitative Methods** | 11 classes, 2 labs, 2 quizzes, a midterm and a final exam |
 
-The other 26 subjects are on the campus already, with syllabus and professor, and open one after the other. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
+The other 15 subjects are on the campus already, with syllabus and professor, and open one after the other. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
 
 ## Install it
 

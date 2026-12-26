@@ -246,7 +246,9 @@ function Order({ task, a, set, state, seed }: Props<'order', 'order'>) {
                 <span>&nbsp;</span>
               ) : (
                 <button type="button" disabled={over} onClick={() => (play('tap'), set({ k: 'order', at: a.at.filter((y) => y !== x) }))}>
-                  <Rich t={task.items[x]!} />
+                  <span>
+                    <Rich t={task.items[x]!} />
+                  </span>
                 </button>
               )}
             </li>
@@ -259,7 +261,9 @@ function Order({ task, a, set, state, seed }: Props<'order', 'order'>) {
             .filter((i) => !a.at.includes(i))
             .map((i) => (
               <button key={i} type="button" className="chip" onClick={() => (play('tap'), set({ k: 'order', at: [...a.at, i] }))}>
-                <Rich t={task.items[i]!} />
+                <span>
+                  <Rich t={task.items[i]!} />
+                </span>
               </button>
             ))}
         </div>

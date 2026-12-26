@@ -33,6 +33,11 @@ const found = await page.evaluate(() => {
       if (r.right > all.right - 11 || r.left < all.left + 11) bad.push(`${name}: sticks out by ${Math.round(r.right - all.right + 12)} pixels: ${text}`);
       else if (!e.closest('.flow, .graph') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') bad.push(`${name}: ${e.scrollWidth} pixels in a box of ${e.clientWidth}: ${text}`);
     }
+    // Text next to an element in a flex or grid box: each piece becomes a column of its own.
+    for (const e of cell.querySelectorAll('*')) {
+      if (e.closest('svg') || !/flex|grid/.test(getComputedStyle(e).display)) continue;
+      if ([...e.children].some((c) => /^(STRONG|CODE|EM|B|A)$/.test(c.tagName)) && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) bad.push(`${cell.dataset.name}: text and elements side by side in ${e.tagName}.${e.className}: ${e.textContent.slice(0, 50)}`);
+    }
     for (const t of cell.querySelectorAll('.table, .result')) if (t.scrollWidth > t.clientWidth + 1) bad.push(`${name}: a table is ${t.scrollWidth - t.clientWidth} pixels too wide`);
     for (const g of cell.querySelectorAll('.graph')) {
       const boxes = [...g.querySelectorAll('[data-id]')].map((x) => [x.dataset.id, x.getBoundingClientRect()]);

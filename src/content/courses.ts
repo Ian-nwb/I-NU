@@ -10,6 +10,17 @@ const FILES: Record<string, () => Promise<Course>> = {
   ipr: () => import('./ipr.ts').then((m) => m.default),
   dis: () => import('./dis.ts').then((m) => m.default),
   oop: () => import('./oop.ts').then((m) => m.default),
+  dsa: () => import('./dsa.ts').then((m) => m.default),
+  plt: () => import('./plt.ts').then((m) => m.default),
+  ite: () => import('./ite.ts').then((m) => m.default),
+  ifm: () => import('./ifm.ts').then((m) => m.default),
+  spi: () => import('./spi.ts').then((m) => m.default),
+  ade: () => import('./ade.ts').then((m) => m.default),
+  coa: () => import('./coa.ts').then((m) => m.default),
+  dbs: () => import('./dbs.ts').then((m) => m.default),
+  ne1: () => import('./ne1.ts').then((m) => m.default),
+  wst: () => import('./wst.ts').then((m) => m.default),
+  qua: () => import('./qua.ts').then((m) => m.default),
 };
 /** Which subjects can be opened. */
 export const OPEN = new Set(Object.keys(FILES));
