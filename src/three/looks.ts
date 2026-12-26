@@ -57,17 +57,17 @@ export function randomLook(): Look {
   };
 }
 
-const p = (skin: string, hair: string, style: Hair, wear: Wear, top: string, extra: Extra[] = [], face: FaceId = 2, legs = '#23283c'): Look => ({ skin, hair, style, wear, top, legs, extra, face });
+export const person = (skin: string, hair: string, style: Hair, wear: Wear, top: string, extra: Extra[] = [], face: FaceId = 2, legs = '#23283c'): Look => ({ skin, hair, style, wear, top, legs, extra, face });
 /** Everybody on campus. All of them are invented. */
 export const PEOPLE = {
-  registrar: p('#e3ae86', '#3a2a26', 'bun', 'shirt', '#7a1526', ['glasses', 'pearls'], 1),
-  guard: p('#a87048', '#1c1720', 'cap', 'polo', '#3a4a7a', [], 2),
-  cashier: p('#d59d76', '#1c1720', 'bob', 'polo', '#e2738f', ['headset'], 3),
-  colonia: p('#c58a63', '#d9d6e2', 'side', 'polo', '#f2e9d2', ['glasses', 'tie'], 3),
-  kaye: p('#eebf99', '#1c1720', 'long', 'polo', '#eef2fa', ['lace'], 3),
-  jomar: p('#c58a63', '#241d25', 'spiky', 'hoodie', '#3a3f58', ['lace'], 2),
-  bea: p('#d59d76', '#5b3a2e', 'tail', 'shirt', '#2f8f6b', ['lace', 'glasses'], 4),
-  dodong: p('#a87048', '#1c1720', 'short', 'polo', '#eef2fa', ['lace'], 5),
-  manang: p('#c58a63', '#3a2a26', 'bun', 'shirt', '#f2b71f', [], 4),
+  registrar: person('#e3ae86', '#3a2a26', 'bun', 'shirt', '#7a1526', ['glasses', 'pearls'], 1),
+  guard: person('#a87048', '#1c1720', 'cap', 'polo', '#3a4a7a', [], 2),
+  cashier: person('#d59d76', '#1c1720', 'bob', 'polo', '#e2738f', ['headset'], 3),
+  colonia: person('#c58a63', '#d9d6e2', 'side', 'polo', '#f2e9d2', ['glasses', 'tie'], 3),
+  kaye: person('#eebf99', '#1c1720', 'long', 'polo', '#eef2fa', ['lace'], 3),
+  jomar: person('#c58a63', '#241d25', 'spiky', 'hoodie', '#3a3f58', ['lace'], 2),
+  bea: person('#d59d76', '#5b3a2e', 'tail', 'shirt', '#2f8f6b', ['lace', 'glasses'], 4),
+  dodong: person('#a87048', '#1c1720', 'short', 'polo', '#eef2fa', ['lace'], 5),
+  manang: person('#c58a63', '#3a2a26', 'bun', 'shirt', '#f2b71f', [], 4),
 } satisfies Record<string, Look>;
 export type PersonId = keyof typeof PEOPLE;

@@ -1,5 +1,5 @@
 import type { Paint } from '../lang/paint.ts';
-import type { PersonId } from '../three/looks.ts';
+import type { Look } from '../three/person.ts';
 import type { Real } from '../state/save.ts';
 
 /* ---------------------------------------------------------------- notes */
@@ -19,7 +19,15 @@ export type Block =
   | { b: 'table'; head: string[]; rows: string[][] }
   | { b: 'boxes'; label: string; items: [name: string, value: string, type?: string][] }
   | { b: 'flow'; steps: [kind: 'start' | 'do' | 'ask' | 'io', text: string][] }
-  | { b: 'row'; label: string; items: string[]; on?: number[] };
+  | { b: 'row'; label: string; items: string[]; on?: number[] }
+  /** A web page: the code, and next to it what the browser makes of it. */
+  | { b: 'web'; html: string; css?: string; js?: string; h?: number; only?: boolean }
+  /** Boxes and lines: networks, classes, tables, systems. Places are columns and rows, starting at 0. */
+  | { b: 'graph'; nodes: Dot[]; edges: Edge[]; cap?: string };
+
+/** [name, text, column, row, look]. A text with a line in the middle (---) becomes a box with a head. */
+export type Dot = [id: string, text: string, x: number, y: number, kind?: 'blue' | 'red' | 'gold' | 'round' | 'plain' | 'db'];
+export type Edge = [from: string, to: string, text?: string, line?: 'dash' | 'both' | 'none' | 'is'];
 
 export interface Note {
   t: 'note';
@@ -43,7 +51,7 @@ export type Task =
   /** Complete the code: [[right|wrong|wrong]] */
   | (Ask & { t: 'fill'; src: string })
   /** The same for code in one fixed language. `out` is what it does when it is right. */
-  | (Ask & { t: 'fillraw'; code: string; paint: Paint; file?: string; out?: string })
+  | (Ask & { t: 'fillraw'; code: string; paint: Paint; file?: string; out?: string; /** Show the page that it makes. */ web?: { html?: string; css?: string; h?: number } })
   /** Find the mistake: [[right|what stands there|another try]]. Exactly one hole. */
   | (Ask & { t: 'bug'; src: string })
   | (Ask & { t: 'order'; items: string[] })
@@ -72,6 +80,8 @@ export interface Class {
   /** For the reviewer. */
   keys: string[];
   sheet?: string;
+  /** Questions that only come up in quizzes and exams. */
+  quiz?: (Task | Maker)[];
 }
 export type Paper = 'quarter' | 'pad' | 'lab';
 export interface Test {
@@ -87,7 +97,7 @@ export interface Test {
 export type Item = { k: 'class'; id: string } | { k: 'test'; id: string };
 export interface Course {
   id: string;
-  prof: { who: PersonId; name: string; about: string; hello: string };
+  prof: Prof;
   classes: Class[];
   tests: Test[];
   /** The order of the term. */
@@ -95,7 +105,13 @@ export interface Course {
   /** Which marks count how much. Classes are "classes". */
   weights: { name: string; ids: string[] | 'classes'; w: number }[];
   /** For the entrance exam: two questions for every class at the beginning. */
-  entrance: { cls: string; tasks: (Task | Maker)[] }[];
+  entrance?: { cls: string; tasks: (Task | Maker)[] }[];
+}
+export interface Prof {
+  look: Look;
+  name: string;
+  about: string;
+  hello: string;
 }
 
 /* -------------------------------------------------------- short helpers */
@@ -123,7 +139,13 @@ export const value = (q: string, answer: string | number | (string | number)[], 
   return { t: 'value', q, answers, why, show: show.length ? show : undefined, num: answers.every((a) => /^-?\d+(\.\d+)?$/.test(a)) };
 };
 export const fill = (q: string, src: string, why: string): Task => ({ t: 'fill', q, src, why });
-export const fillraw = (q: string, paint: Paint, code: string, why: string, more: { file?: string; out?: string } = {}): Task => ({ t: 'fillraw', q, code, paint, why, ...more });
+export const fillraw = (q: string, paint: Paint, code: string, why: string, more: { file?: string; out?: string; web?: { html?: string; css?: string; h?: number } } = {}): Task => ({ t: 'fillraw', q, code, paint, why, ...more });
+/** Complete a web page, and see it. The code is HTML or CSS; the other half comes in `web`. */
+export const fillweb = (q: string, paint: 'html' | 'css' | 'js', code: string, why: string, web: { html?: string; css?: string; h?: number } = {}): Task => ({ t: 'fillraw', q, code, paint, why, web });
+export const web = (html: string, css?: string, more: { js?: string; h?: number } = {}): Block => ({ b: 'web', html, css, ...more });
+/** Only the picture, without its code. */
+export const picture = (html: string, css?: string, h?: number): Block => ({ b: 'web', html, css, h, only: true });
+export const graph = (nodes: Dot[], edges: Edge[], cap?: string): Block => ({ b: 'graph', nodes, edges, cap });
 export const bug = (q: string, src: string, why: string): Task => ({ t: 'bug', q, src, why });
 export const order = (q: string, items: string[], why: string): Task => ({ t: 'order', q, items, why });
 export const sort = (q: string, bins: Record<string, string[]>, why: string): Task => ({ t: 'sort', q, bins: Object.entries(bins), why });
@@ -133,3 +155,75 @@ export const per = (on: Record<Real, Note | Task>): Per => ({ t: 'per', on });
 
 export const int = (r: Rnd, from: number, to: number): number => from + Math.floor(r() * (to - from + 1));
 export const one = <T,>(r: Rnd, list: readonly T[]): T => list[Math.floor(r() * list.length)]!;
+
+/* -------------------------------------------------------- whole subjects */
+
+interface ClassPart {
+  part: 'class';
+  title: string;
+  goal: string;
+  pages: Page[];
+  keys: string[];
+  quiz: (Task | Maker)[];
+  sheet?: string;
+}
+interface LabPart {
+  part: 'lab' | 'project';
+  title: string;
+  about: string;
+  pages: Page[];
+}
+/** One class: pages for everybody, what to remember, and questions that only come up in exams. */
+export const lesson = (title: string, goal: string, pages: Page[], keys: string[], quiz: (Task | Maker)[] = [], sheet?: string): ClassPart => ({ part: 'class', title, goal, pages, keys, quiz, sheet });
+export const lab = (title: string, about: string, ...pages: Page[]): LabPart => ({ part: 'lab', title, about, pages });
+export const project = (title: string, about: string, ...pages: Page[]): LabPart => ({ part: 'project', title, about, pages });
+
+/**
+ * Makes a whole term out of classes and labs. Quizzes and exams are set by themselves:
+ * a quiz after the first third, the midterm in the middle, a second quiz, and the final at the end.
+ */
+export function subject(id: string, prof: Prof, parts: (ClassPart | LabPart)[]): Course {
+  const classes: Class[] = [];
+  const tests: Test[] = [];
+  const plan: Item[] = [];
+  const N = parts.filter((p) => p.part === 'class').length;
+  const [a, b, c] = [Math.max(2, Math.round(N * 0.3)), Math.round(N * 0.5), Math.round(N * 0.78)];
+  /** New questions first, then the ones from class. */
+  const exam = (key: string, title: string, paper: Paper, from: number, to: number, most: number) => {
+    const some = classes.slice(from, to);
+    const pool = [...some.flatMap((k) => k.quiz ?? []), ...some.flatMap((k) => k.pages.filter((p): p is Task => p.t !== 'note' && p.t !== 'per'))];
+    const n = Math.min(most, Math.floor(pool.length * 0.75));
+    const count = { 8: 'Eight', 9: 'Nine', 10: 'Ten', 15: 'Fifteen', 20: 'Twenty', 25: 'Twenty-five', 30: 'Thirty' }[n] ?? String(n);
+    tests.push({ id: `${id}-${key}`, title, about: `${to - from === N ? 'Everything' : `Classes ${from + 1} to ${to}`}. ${count} questions.`, paper, pool: { from: pool, n } });
+    plan.push({ k: 'test', id: `${id}-${key}` });
+  };
+  const labs: string[] = [];
+  const projects: string[] = [];
+  for (const p of parts) {
+    if (p.part === 'class') {
+      const { part: _, ...k } = p;
+      classes.push({ ...k, id: `${id}${classes.length + 1}` });
+      plan.push({ k: 'class', id: `${id}${classes.length}` });
+      if (classes.length === a) exam('q1', 'Quiz 1', 'quarter', 0, a, 10);
+      if (classes.length === b) exam('mid', 'Midterm exam', 'pad', 0, b, 20);
+      if (classes.length === c) exam('q2', 'Quiz 2', 'quarter', b, c, 10);
+      continue;
+    }
+    const mine = p.part === 'lab' ? labs : projects;
+    const key = `${id}-${p.part === 'lab' ? `lab${labs.length + 1}` : 'proj'}`;
+    mine.push(key);
+    tests.push({ id: key, title: p.part === 'lab' ? `Lab ${labs.length}: ${p.title}` : `Project: ${p.title}`, about: p.about, paper: 'lab', pages: p.pages });
+    plan.push({ k: 'test', id: key });
+  }
+  exam('fin', 'Final exam', 'pad', 0, N, 30);
+  const weights: Course['weights'] = [
+    { name: 'Classes', ids: 'classes', w: labs.length ? 10 : 20 },
+    { name: 'Quizzes', ids: [`${id}-q1`, `${id}-q2`], w: labs.length ? 20 : 30 },
+    ...(labs.length ? [{ name: 'Labs', ids: labs, w: projects.length ? 10 : 20 }] : []),
+    { name: 'Midterm', ids: [`${id}-mid`], w: 25 },
+    ...(projects.length ? [{ name: 'Project', ids: projects, w: 10 }] : []),
+    { name: 'Final', ids: [`${id}-fin`], w: 25 },
+  ];
+  // Labs before a quiz stay where they were written, but the exam of the same day comes after them.
+  return { id, prof, classes, tests, plan, weights };
+}

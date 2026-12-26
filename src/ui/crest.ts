@@ -30,13 +30,12 @@ const MOUTH: Record<Mood, string> = {
 /** The head of the mascot, on the same grid as the shield. */
 export const head = (mood: Mood, cap: boolean): string => `
 <g stroke-linejoin="round">
-<path d="M70 124C58 104 52 82 56 64C74 66 94 78 106 94Z" fill="${FUR}" stroke="${DARK}" stroke-width="5"/>
-<path d="M170 124C182 104 188 82 184 64C166 66 146 78 134 94Z" fill="${FUR}" stroke="${DARK}" stroke-width="5"/>
-<path d="M75 112C67 99 63 86 64 75C75 78 86 85 94 94Z" fill="${DEEP}"/><path d="M165 112C173 99 177 86 176 75C165 78 154 85 146 94Z" fill="${DEEP}"/>
+<g class="ear l"><path d="M70 124C58 104 52 82 56 64C74 66 94 78 106 94Z" fill="${FUR}" stroke="${DARK}" stroke-width="5"/><path d="M75 112C67 99 63 86 64 75C75 78 86 85 94 94Z" fill="${DEEP}"/></g>
+<g class="ear r"><path d="M170 124C182 104 188 82 184 64C166 66 146 78 134 94Z" fill="${FUR}" stroke="${DARK}" stroke-width="5"/><path d="M165 112C173 99 177 86 176 75C165 78 154 85 146 94Z" fill="${DEEP}"/></g>
 <path d="M120 88C152 88 172 104 178 132C190 146 188 168 172 180C158 194 140 202 120 202C100 202 82 194 68 180C52 168 50 146 62 132C68 104 88 88 120 88Z" fill="${FUR}" stroke="${DARK}" stroke-width="5"/>
 <path d="M57 152C64 146 78 147 88 154C94 158 100 156 104 151C110 146 130 146 136 151C140 156 146 158 152 154C162 147 176 146 183 152C184 164 179 172 170 179C157 191 140 199 120 199C100 199 83 191 70 179C61 172 56 164 57 152Z" fill="${CREAM}"/>
 <ellipse cx="97" cy="118" rx="8" ry="5.5" fill="${CREAM}" transform="rotate(-12 97 118)"/><ellipse cx="143" cy="118" rx="8" ry="5.5" fill="${CREAM}" transform="rotate(12 143 118)"/>
-${EYES[mood]}
+<g class="eyes">${EYES[mood]}</g>
 <ellipse cx="76" cy="163" rx="8" ry="5" fill="#f3a48b" opacity=".75"/><ellipse cx="164" cy="163" rx="8" ry="5" fill="#f3a48b" opacity=".75"/>
 ${MOUTH[mood]}
 <path d="M110 153C113 149 127 149 130 153C131 159 125 165 120 165C115 165 109 159 110 153Z" fill="${DARK}"/>

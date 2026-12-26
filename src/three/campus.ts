@@ -5,22 +5,29 @@
 import {
   AmbientLight,
   BoxGeometry,
+  BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   Color,
   DirectionalLight,
+  Fog,
   Group,
   HemisphereLight,
+  InstancedMesh,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  Object3D,
   PerspectiveCamera,
   PlaneGeometry,
+  Points,
+  PointsMaterial,
   Raycaster,
   Scene,
   SRGBColorSpace,
   TextureLoader,
   Vector2,
+  Vector3,
   WebGLRenderer,
   BufferAttribute,
   type Texture,
@@ -28,10 +35,12 @@ import {
 import { BLUE, GOLD, MAROON, shieldUri } from '../ui/crest.ts';
 import { Inu } from './inu.ts';
 import { Kit, roomMaterial, type Glow } from './kit.ts';
-import { PEOPLE } from './looks.ts';
+import { PEOPLE, randomLook } from './looks.ts';
 import { Character, type Look } from './person.ts';
 
 export type Place = 1 | 2 | 3 | 4 | 'registrar' | 'canteen' | 'roof';
+/** Who likes to be touched. */
+export type Pet = 'inu' | 'cat' | 'jeep' | 'cart';
 const GROUND = 2;
 const FLOOR = 1.7;
 const TOP = GROUND + 4 * FLOOR;
@@ -92,10 +101,10 @@ function building(k: Kit): void {
 }
 
 function ground(k: Kit): void {
-  k.cyl(13, 13, 0.3, 0, -0.17, 2.6, '#7fb77c', { seg: 48 });
+  k.cyl(70, 70, 0.3, 0, -0.17, 2.6, '#7fb77c', { seg: 56 });
   k.box(11.4, 0.06, 6.2, 0, 0, 4.4, '#d9dee8', { r: 0.02 }).box(2.2, 0.02, 6.4, 0, 0.04, 4.5, '#c3cad8', { r: 0 });
-  k.box(26, 0.06, 2.6, 0, 0.005, 8.6, '#5b6275', { r: 0 });
-  for (let i = -5; i <= 5; i++) k.box(0.9, 0.02, 0.1, i * 2, 0.045, 8.75, '#f2e9c8', { r: 0 });
+  k.box(120, 0.06, 2.6, 0, 0.005, 8.6, '#5b6275', { r: 0 }).box(120, 0.1, 0.3, 0, 0.02, 10.05, '#c3cad8', { r: 0 });
+  for (let i = -16; i <= 16; i++) k.box(0.9, 0.02, 0.1, i * 2, 0.045, 8.75, '#f2e9c8', { r: 0 });
   const tree = (x: number, z: number, s: number) => {
     k.cyl(0.09 * s, 0.15 * s, 1.5 * s, x, 0.75 * s, z, '#7a5a42');
     k.ball(0.82 * s, x, 1.9 * s, z, '#3f8f58', 1.15, 0.8, 1.1).ball(0.56 * s, x + 0.55 * s, 1.62 * s, z + 0.25 * s, '#4ea468').ball(0.5 * s, x - 0.55 * s, 1.7 * s, z + 0.2 * s, '#357d4c');
@@ -110,14 +119,66 @@ function ground(k: Kit): void {
   }
   // The flagpole.
   k.cyl(0.24, 0.3, 0.2, -2.75, 0.1, 5.7, WHITE).cyl(0.035, 0.05, 5, -2.75, 2.6, 5.7, '#aeb6c8').ball(0.08, -2.75, 5.14, 5.7, GOLD);
-  // The jeepney, as decorated as the law allows.
-  const at = (x: number, y: number, z: number): [number, number, number] => [4.1 + x, y, 7.7 + z];
+}
+
+/** The jeepney, as decorated as the law allows. */
+function jeepney(k: Kit): void {
+  const at = (x: number, y: number, z: number): [number, number, number] => [x, y, z];
   k.box(2.5, 0.72, 1, ...at(0, 0.78, 0), BLUE, { r: 0.08 }).box(2.1, 0.5, 0.94, ...at(-0.2, 1.34, 0), '#26314f', { r: 0.04 }).box(2.56, 0.12, 1.06, ...at(-0.12, 1.64, 0), MAROON, { r: 0.05 });
   k.box(2.52, 0.08, 1.02, ...at(0, 0.84, 0), GOLD, { r: 0.01 }).box(2.52, 0.05, 1.02, ...at(0, 0.6, 0), '#e2738f', { r: 0.01 });
   for (let i = 0; i < 5; i++) k.box(0.07, 0.5, 1, ...at(-1.2 + i * 0.5, 1.34, 0), WHITE, { r: 0.01 });
   k.box(0.72, 0.52, 0.88, ...at(1.5, 0.68, 0), '#c8cfdf', { r: 0.07 }).box(0.05, 0.36, 0.62, ...at(1.88, 0.7, 0), '#8b93a8', { r: 0.02 });
   for (const s of [-1, 1]) k.ball(0.085, ...at(1.9, 0.78, s * 0.36), '#fff3c4').ball(0.05, ...at(1.3, 1.02, s * 0.3), GOLD);
   for (const x of [-0.75, 1.3]) for (const s of [-1, 1]) k.cyl(0.3, 0.3, 0.2, ...at(x, 0.32, s * 0.45), '#1f2433', { rx: Math.PI / 2, seg: 16 }).cyl(0.13, 0.13, 0.22, ...at(x, 0.32, s * 0.45), '#d9dee8', { rx: Math.PI / 2 });
+  // A horse on the hood, streamers, and where it goes. Nobody knows what the horse means.
+  k.box(0.05, 0.1, 0.05, ...at(1.55, 1, 0), '#d9dee8', { r: 0 }).pill(0.05, 0.12, ...at(1.55, 1.12, 0), '#eef2fa', { rz: Math.PI / 2 }).ball(0.045, ...at(1.66, 1.2, 0), '#eef2fa');
+  for (let i = 0; i < 7; i++) k.box(0.2, 0.12, 0.03, ...at(-1.2 + i * 0.36, 1.78, 0.5), ['#f2b71f', '#e2738f', '#2fb36b', '#7fb7ff', '#f5f6fa', '#7a1526', '#f2b71f'][i]!, { r: 0 });
+}
+/** Fish balls, kikiam, kwek-kwek. The real reason why anybody comes to school. */
+function cart(k: Kit): void {
+  k.box(1.1, 0.5, 0.6, 0, 0.62, 0, '#f5f6fa', { r: 0.03 }).box(1.14, 0.08, 0.64, 0, 0.9, 0, '#8a5a3a', { r: 0.01 }).box(1.12, 0.14, 0.02, 0, 0.62, 0.31, '#d1551f', { r: 0 });
+  k.cyl(0.2, 0.16, 0.1, -0.22, 0.98, 0, '#3a3f58').cyl(0.17, 0.17, 0.02, -0.22, 1.025, 0, '#d9a441');
+  for (let i = 0; i < 6; i++) k.ball(0.04, -0.22 + Math.cos(i) * 0.09, 1.045, Math.sin(i * 1.3) * 0.09, '#f7d9a0');
+  for (const x of [0.18, 0.34, 0.46]) k.cyl(0.05, 0.05, 0.2, x, 1.03, 0.08, x === 0.18 ? '#b3223a' : x === 0.34 ? '#6b3f1d' : '#f2b71f');
+  k.cyl(0.02, 0.02, 1.5, 0.42, 1.6, -0.2, '#d9dee8');
+  for (let i = 0; i < 8; i++) k.add(slice(i), i % 2 ? '#ffffff' : '#d1551f', 0.42, 2.1, -0.2);
+  for (const s of [-1, 1]) k.cyl(0.2, 0.2, 0.06, s * 0.4, 0.2, 0.28, '#2b3150', { rx: Math.PI / 2, seg: 16 }).cyl(0.2, 0.2, 0.06, s * 0.4, 0.2, -0.28, '#2b3150', { rx: Math.PI / 2, seg: 16 });
+}
+/** One eighth of an umbrella. */
+const slice = (i: number): BufferGeometry => {
+  const a = (i / 8) * Math.PI * 2;
+  const b = ((i + 1) / 8) * Math.PI * 2;
+  const g = new BufferGeometry().setFromPoints([new Vector3(0, 0.42, 0), new Vector3(Math.cos(b) * 0.85, 0, Math.sin(b) * 0.85), new Vector3(Math.cos(a) * 0.85, 0, Math.sin(a) * 0.85)]);
+  g.computeVertexNormals();
+  return g;
+};
+/** Everything far away: hills, condos that nobody lives in, and the wires. */
+function city(k: Kit): void {
+  const r = (n: number) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;
+  for (let i = 0; i < 26; i++) {
+    const x = -44 + i * 3.5 + r(i) * 2;
+    if (Math.abs(x) < 5) continue;
+    const h = 3.5 + r(i + 9) * 9;
+    const w = 1.8 + r(i + 3) * 1.8;
+    const c = ['#a9c0de', '#b7cbe4', '#c4d4e8', '#9fb6d6'][i % 4]!;
+    k.box(w, h, 1.6, x, h / 2, -22 - r(i + 5) * 8, c, { r: 0 });
+    if (i % 3 === 0) k.box(w * 0.5, 0.8, 0.8, x, h + 0.4, -22 - r(i + 5) * 8, c, { r: 0 });
+  }
+  for (const [x, z, a, b] of [[-26, -40, 20, 6], [2, -46, 26, 8], [30, -42, 19, 6.5]] as const) k.ball(1, x, -0.5, z, '#8fbfae', a, b, 6);
+  for (const s of [-1, 1]) {
+    k.cyl(0.07, 0.1, 6.4, s * 9.4, 3.2, 6.2, '#6b5444').box(1.5, 0.08, 0.08, s * 9.4, 5.9, 6.2, '#6b5444', { r: 0 }).box(1.1, 0.08, 0.08, s * 9.4, 5.4, 6.2, '#6b5444', { r: 0 }).cyl(0.16, 0.16, 0.5, s * 9.12, 5, 6.2, '#8b93a8');
+    // Whoever hung these wires did not go to this school.
+    for (let w = 0; w < 5; w++)
+      for (let i = 0; i < 9; i++) {
+        const y = (t: number) => 5.9 - w * 0.13 - Math.sin(t * Math.PI) * (0.7 + w * 0.16);
+        const [t0, t1] = [i / 9, (i + 1) / 9];
+        const dx = 9 / 9;
+        k.box(dx * 1.03, 0.018, 0.018, s * (9.4 + (t0 + 0.055) * 9), (y(t0) + y(t1)) / 2, 6.2 + w * 0.05, '#2b3150', { r: 0, rz: s * Math.atan2(y(t1) - y(t0), dx) });
+      }
+  }
+}
+function cloud(k: Kit, c: string): void {
+  k.ball(1, 0, 0, 0, c, 1.5, 0.8, 0.8).ball(0.8, 1.3, -0.12, 0.1, c, 1.3, 0.75, 0.8).ball(0.72, -1.3, -0.16, 0, c, 1.35, 0.7, 0.8).ball(0.62, 0.45, 0.55, 0, c, 1.2, 0.85, 0.8);
 }
 
 function windows(k: Kit, floor: number): void {
@@ -160,6 +221,8 @@ async function board(text: string, w: number, h: number, back: string, ink: stri
   return t;
 }
 
+const dummy = new Object3D();
+
 export class Campus {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -171,6 +234,21 @@ export class Campus {
   private readonly tail: Mesh;
   private readonly inu: Inu;
   private readonly stop = new AbortController();
+  private readonly jeep = new Group();
+  private readonly cat = new Group();
+  private readonly clouds: { m: Mesh; v: number }[] = [];
+  private readonly birds: Mesh[] = [];
+  private readonly bunting: InstancedMesh;
+  private readonly hang: { x: number; y: number; z: number; t: number }[] = [];
+  private jump: Partial<Record<Pet, number>> = {};
+  /** 1: high above the city. 0: in front of the gate. */
+  private far = 0;
+  private goal: Place | null = null;
+  private zoom = 0;
+  private room: [top: number, bottom: number] = [0, 0];
+  private size: [w: number, h: number] = [1, 1];
+  private drive = 0;
+  private readonly look = new Vector3(0, 4.6, 1);
   private turn = -0.32;
   private lift = 0;
   private spin = 0;
@@ -179,7 +257,8 @@ export class Campus {
   private paused = false;
   private last = 0;
 
-  constructor(canvas: HTMLCanvasElement, { look, year, night, onPlace }: { look: Look; year: number; night: boolean; onPlace: (p: Place) => void }) {
+  constructor(canvas: HTMLCanvasElement, { look, year, night, arrive, onPlace, onPet }: { look: Look; year: number; night: boolean; /** Come flying in. */ arrive?: boolean; onPlace: (p: Place) => void; onPet: (p: Pet, x: number, y: number) => void }) {
+    this.far = arrive ? 1 : 0;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -193,7 +272,61 @@ export class Campus {
     const solid = new Kit();
     building(solid);
     ground(solid);
+    city(solid);
     this.scene.add(solid.bake(mat, false));
+    // Far away, everything gets the color of the sky.
+    this.scene.fog = new Fog(night ? '#1b2145' : '#cfe3f8', 32, 78);
+
+    const wheels = new Kit();
+    jeepney(wheels);
+    this.jeep.add(wheels.bake(mat, false));
+    this.jeep.position.set(4.1, 0, 7.75);
+    const food = new Kit();
+    cart(food);
+    const stall = food.bake(mat, false);
+    stall.position.set(-4.35, 0, 6.35);
+    stall.rotation.y = 0.35;
+    this.scene.add(this.jeep, stall);
+    for (let i = 0; i < 5; i++) {
+      const k = new Kit();
+      cloud(k, night ? '#4a5690' : '#ffffff');
+      const m = k.bake(new MeshLambertMaterial({ vertexColors: true, fog: false, transparent: true, opacity: night ? 0.55 : 0.95 }), false);
+      m.position.set(-24 + i * 11.5, 13.5 + ((i * 7) % 5) * 1.5, -14 - (i % 3) * 5);
+      m.scale.setScalar(1.1 + (i % 3) * 0.5);
+      this.scene.add(m);
+      this.clouds.push({ m, v: 0.16 + (i % 3) * 0.07 });
+    }
+    if (night) {
+      const dots = new Float32Array(420);
+      for (let i = 0; i < 140; i++) dots.set([(Math.random() - 0.5) * 90, 12 + Math.random() * 34, -34 - Math.random() * 8], i * 3);
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(dots, 3));
+      this.scene.add(new Points(g, new PointsMaterial({ color: '#fff6d8', size: 2.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85 })));
+    } else
+      for (let i = 0; i < 4; i++) {
+        // Two strokes, like everybody draws a bird.
+        const g = new BufferGeometry().setFromPoints([new Vector3(0, 0, 0), new Vector3(-0.5, 0.2, 0), new Vector3(-0.42, 0.12, 0), new Vector3(0, 0, 0), new Vector3(0.42, 0.12, 0), new Vector3(0.5, 0.2, 0)]);
+        const m = new Mesh(g, new MeshBasicMaterial({ color: '#3c4a72', side: 2, fog: false }));
+        this.scene.add(m);
+        this.birds.push(m);
+      }
+
+    // Banderitas: whenever something is celebrated, and something always is.
+    const tri = new BufferGeometry().setFromPoints([new Vector3(-0.15, 0, 0), new Vector3(0.15, 0, 0), new Vector3(0, -0.36, 0)]);
+    tri.computeVertexNormals();
+    for (const [a, b, sag, n] of [
+      [[-0.85, TOP + 0.55, 1.75], [-9.4, 5.2, 6.2], 1.5, 24],
+      [[0.85, TOP + 0.55, 1.75], [9.4, 5.2, 6.2], 1.5, 24],
+      [[-9.4, 5.5, 6.2], [-0.85, TOP - 1.6, 1.75], 1, 20],
+      [[9.4, 5.5, 6.2], [0.85, TOP - 1.6, 1.75], 1, 20],
+    ] as [number[], number[], number, number][])
+      for (let i = 1; i < n; i++) {
+        const t = i / n;
+        this.hang.push({ x: a[0]! + (b[0]! - a[0]!) * t, y: a[1]! + (b[1]! - a[1]!) * t - Math.sin(t * Math.PI) * sag, z: a[2]! + (b[2]! - a[2]!) * t, t: t * 9 + sag });
+      }
+    this.bunting = new InstancedMesh(tri, new MeshBasicMaterial({ side: 2, color: night ? '#a8b0d0' : '#ffffff' }), this.hang.length);
+    this.hang.forEach((_, i) => this.bunting.setColorAt(i, new Color(['#f2b71f', '#e2434f', '#2f6fe0', '#2fa866', '#ff8fb0', '#ffffff'][i % 6])));
+    this.scene.add(this.bunting);
 
     for (let f = 1; f <= 4; f++) {
       const lit = f === year;
@@ -217,6 +350,15 @@ export class Campus {
     hit('registrar', -(TOWER + WING) / 2, GROUND / 2, WING, GROUND);
     hit('canteen', (TOWER + WING) / 2, GROUND / 2, WING, GROUND);
     hit('roof', 0, TOP + 0.9, wide, 1.7);
+    const pet = (to: Object3D, who: Pet, w: number, h: number, d: number) => {
+      const m = new Mesh(new BoxGeometry(w, h, d), new MeshBasicMaterial({ visible: false }));
+      m.position.y = h / 2;
+      m.userData.pet = who;
+      to.add(m);
+      this.spots.push(m);
+    };
+    pet(this.jeep, 'jeep', 4.2, 2.1, 1.3);
+    pet(stall, 'cart', 1.5, 2.4, 1);
 
     const plane = (t: Promise<Texture>, w: number, h: number, x: number, y: number, z: number, clear = false) =>
       void t.then((map) => {
@@ -276,10 +418,15 @@ export class Campus {
     stand(PEOPLE.dodong, -4.3, 0.05, 2.6, Math.PI - 0.3);
     stand(PEOPLE.kaye, 2.2, GROUND + (year - 1) * FLOOR + 0.05, 1.05, 0, 0.74, [1.3, 4.2, 0.28]);
     stand(PEOPLE.manang, sides + 0.5, 0.05, 0.62 + WALL, 0, 0.8);
+    stand({ ...PEOPLE.guard, wear: 'shirt', top: '#d1551f', style: 'cap', hair: '#f5f6fa', face: 4 }, -4.6, 0.05, 5.75, 0.35, 0.86);
+    // Always somebody on the way to somewhere, and always late.
+    stand({ ...randomLook(), extra: ['lace'] }, 0, 0.05, 3.35, 0, 0.84, [-5.6, 5.4, 0.13]);
+    stand({ ...randomLook(), extra: ['lace'] }, 0, 0.05, 4.15, 0, 0.84, [-4.9, 5.9, -0.17]);
+    for (const f of [1, 2, 3, 4]) if (f !== year) stand({ ...randomLook(), extra: ['lace'] }, 0, GROUND + (f - 1) * FLOOR + 0.05, 1.05, 0, 0.74, f % 2 ? [-4.3, -1.3, 0.22 + f * 0.03] : [1.3, 4.3, 0.2 + f * 0.03]);
 
     const kitty = new Kit();
     cat(kitty);
-    const cats = new Group();
+    const cats = this.cat;
     cats.add(kitty.bake(mat, false));
     const t = new Kit();
     t.pill(0.03, 0.3, 0, 0.15, 0, '#e8a04c', { rz: 0.2 });
@@ -290,12 +437,14 @@ export class Campus {
     cats.position.set(3.6, 0.47, 4.7);
     cats.rotation.y = -0.4;
     this.scene.add(cats);
+    pet(cats, 'cat', 0.9, 0.9, 0.9);
 
     this.inu = new Inu(mat);
     this.inu.group.position.set(1.65, 0.05, 6.3);
     this.inu.group.rotation.y = -0.28;
     this.inu.group.scale.setScalar(1.12);
     this.scene.add(this.inu.group);
+    pet(this.inu.group, 'inu', 1, 1.4, 1);
 
     const on = { signal: this.stop.signal };
     let [x, y, moved] = [0, 0, 0];
@@ -322,7 +471,15 @@ export class Campus {
         const ray = new Raycaster();
         ray.setFromCamera(new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
         const found = ray.intersectObjects(this.spots)[0];
-        if (found) onPlace(found.object.userData.place as Place);
+        const { pet: who, place: where } = (found?.object.userData ?? {}) as { pet?: Pet; place?: Place };
+        if (who) {
+          this.jump[who] = performance.now();
+          onPet(who, e.clientX, e.clientY);
+        } else if (where !== undefined && this.goal === null) {
+          // Two steps closer, and then in.
+          this.goal = where;
+          setTimeout(() => ((this.goal = null), onPlace(where)), 260);
+        }
       },
       on,
     );
@@ -332,6 +489,7 @@ export class Campus {
       const { clientWidth: w, clientHeight: h } = canvas;
       if (!w || !h) return;
       this.renderer.setSize(w, h, false);
+      this.size = [w, h];
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
     };
@@ -340,32 +498,78 @@ export class Campus {
     this.raf = requestAnimationFrame(this.loop);
   }
 
+  /** How much of the picture is covered by papers, at the top and at the bottom. The building stands in between. */
+  leave(top: number, bottom: number): void {
+    this.room = [top, bottom];
+  }
+
   pause(yes: boolean): void {
     this.paused = yes;
   }
 
   private place(): void {
     const half = Math.tan((this.camera.fov * Math.PI) / 360);
+    const [w, h] = this.size;
+    const [top, bottom] = this.room;
     // Tall phones see the whole house, wide windows too.
-    const far = Math.max(6.7 / half, 5.8 / (half * this.camera.aspect));
+    const full = Math.max((6.5 / half) * (h / Math.max(160, h - top - bottom)), 5.9 / (half * this.camera.aspect));
+    const way = this.far * this.far * (3 - 2 * this.far);
+    const far = full * (1 + way * 0.75 - this.zoom * 0.22);
     this.turn = Math.max(-0.85, Math.min(0.85, this.turn));
-    const up = 0.16 + this.lift;
-    this.camera.position.set(Math.sin(this.turn) * far * Math.cos(up), 4.45 + Math.sin(up) * far, 1 + Math.cos(this.turn) * far * Math.cos(up));
-    this.camera.lookAt(0, 4.6, 1);
+    const up = 0.16 + this.lift + way * 0.55;
+    this.camera.setViewOffset(w, h, 0, ((bottom - top) / 2) * (1 - way), w, h);
+    const turn = this.turn - way * 0.9;
+    this.camera.position.set(Math.sin(turn) * far * Math.cos(up), 4.45 + Math.sin(up) * far, 1 + Math.cos(turn) * far * Math.cos(up));
+    const to = this.goal;
+    const eye = to === null ? [0, 4.6] : typeof to === 'number' ? [0, GROUND + (to - 0.5) * FLOOR] : to === 'roof' ? [0, TOP] : [to === 'canteen' ? 2.8 : -2.8, 1];
+    this.look.x += (eye[0]! - this.look.x) * 0.16;
+    this.look.y += (eye[1]! - this.look.y) * 0.16;
+    this.camera.lookAt(this.look.x, this.look.y, 1);
   }
 
   private readonly loop = (ms: number) => {
     this.raf = requestAnimationFrame(this.loop);
     // Thirty pictures a second are plenty for a building.
     if (this.paused || document.hidden || ms - this.last < 30) return;
+    const dt = Math.min(0.1, (ms - this.last) / 1000);
     this.last = ms;
     const t = ms / 1000;
     if (!this.held) {
       this.spin *= 0.9;
       this.turn += this.spin;
     }
+    this.far = Math.max(0, this.far - dt / 2);
+    this.zoom += ((this.goal === null ? 0 : 1) - this.zoom) * 0.2;
     this.place();
     this.tail.rotation.z = Math.sin(t * 1.8) * 0.5;
+    const now = performance.now();
+    /** How high somebody is who was just touched. */
+    const air = (who: Pet, ms = 520, high = 0.4): number => {
+      const k = (now - (this.jump[who] ?? -1e9)) / ms;
+      return k < 1 ? Math.abs(Math.sin(k * Math.PI * 2)) * high * (1 - k * 0.6) : 0;
+    };
+    this.inu.group.position.y = 0.05 + air('inu');
+    this.cat.position.y = 0.47 + air('cat', 420, 0.3);
+    // The jeepney waits until it is full. It is never full. Sometimes it goes anyway.
+    this.drive += dt;
+    const lap = this.drive % 26;
+    this.jeep.position.x = lap < 15 ? 4.1 : lap < 19 ? 4.1 + ((lap - 15) / 4) ** 2 * 24 : lap < 21 ? -26 : -26 + (1 - ((26 - lap) / 5) ** 2) * 30.1;
+    this.jeep.position.y = air('jeep', 460, 0.16) + Math.abs(Math.sin(t * (lap < 15 ? 21 : 13))) * (lap < 15 ? 0.008 : 0.03);
+    this.jeep.rotation.z = lap > 15 && lap < 17 ? 0.025 : lap > 25 ? -0.02 : 0;
+    for (const { m, v } of this.clouds) if ((m.position.x += v * dt) > 32) m.position.x = -32;
+    this.birds.forEach((b, i) => {
+      const k = ((t * 0.045 + i * 0.013) % 1) * 70 - 35;
+      b.position.set(k + i * 1.1, 14.5 + Math.sin(t * 0.7 + i) * 0.5 + i * 0.35, -9 - i * 0.5);
+      b.scale.set(1, 0.5 + Math.sin(t * 9 + i * 1.7) * 0.9, 1);
+    });
+    this.hang.forEach((h, i) => {
+      const sway = Math.sin(t * 2.1 + h.t);
+      dummy.position.set(h.x, h.y + sway * 0.05, h.z);
+      dummy.rotation.set(sway * 0.55 + Math.sin(t * 5.3 + i) * 0.12, h.x < 0 ? 0.42 : -0.42, sway * 0.06);
+      dummy.updateMatrix();
+      this.bunting.setMatrixAt(i, dummy.matrix);
+    });
+    this.bunting.instanceMatrix.needsUpdate = true;
     this.inu.update(t);
     const cloth = this.flag.geometry.getAttribute('position') as BufferAttribute;
     for (let i = 0; i < cloth.count; i++) {
@@ -379,9 +583,12 @@ export class Campus {
       const [a, b, speed] = walk;
       const k = (Math.sin(t * speed) + 1) / 2;
       who.group.position.x = a + (b - a) * k;
-      who.group.rotation.y = Math.cos(t * speed) > 0 ? 1.1 : -1.1;
-      who.group.position.y += Math.abs(Math.sin(t * 6)) * 0.03 - ((who.group.userData.bob as number) ?? 0);
-      who.group.userData.bob = Math.abs(Math.sin(t * 6)) * 0.03;
+      const right = Math.cos(t * speed) * speed > 0;
+      // They turn around, they do not flip.
+      who.group.rotation.y += ((right ? 1.25 : -1.25) - who.group.rotation.y) * 0.18;
+      who.group.rotation.z = Math.sin(t * 7 + a) * 0.055;
+      who.group.position.y += Math.abs(Math.sin(t * 7 + a)) * 0.045 - ((who.group.userData.bob as number) ?? 0);
+      who.group.userData.bob = Math.abs(Math.sin(t * 7 + a)) * 0.045;
     }
     this.renderer.render(this.scene, this.camera);
   };

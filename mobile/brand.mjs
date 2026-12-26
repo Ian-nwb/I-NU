@@ -72,6 +72,9 @@ await patch(`${main}/res/values/ic_launcher_background.xml`, [['#FFFFFF', BLUE]]
 await writeFile(`${main}/res/values/colors.xml`, `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="mat">${BLUE}</color>\n</resources>\n`);
 await writeFile(`${main}/res/drawable/inu_icon.xml`, iconVector());
 
+// Certificates go to the gallery through a plugin of our own.
+for (const f of ['MainActivity.java', 'PicturePlugin.java']) await writeFile(`${main}/java/com/centaim/university/${f}`, await readFile(`mobile/java/${f}`));
+
 const adaptive = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />

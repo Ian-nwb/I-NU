@@ -40,6 +40,10 @@ export function Booth({ onDone, onMaker }: { onDone: (photo: string) => void; on
   const [photo, setPhoto] = useState('');
   const [flash, setFlash] = useState(false);
   const raw = useRef<HTMLImageElement | null>(null);
+  /** The camera in front works like a mirror, the one in the back does not. */
+  const [side, setSide] = useState<'user' | 'environment'>('user');
+  const [more, setMore] = useState(false);
+  const mirror = side === 'user';
 
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -48,19 +52,21 @@ export function Booth({ onDone, onMaker }: { onDone: (photo: string) => void; on
     if (!media?.getUserMedia) setState('no');
     else
       media
-        .getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false })
+        .getUserMedia({ video: { facingMode: side, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false })
         .then((s) => {
           stream = s;
           if (gone) return s.getTracks().forEach((t) => t.stop());
           if (video.current) video.current.srcObject = s;
           setState('live');
+          // Only after the permission the phone tells how many cameras it has.
+          void media.enumerateDevices().then((all) => setMore(all.filter((d) => d.kind === 'videoinput').length > 1), () => undefined);
         })
         .catch(() => setState('no'));
     return () => {
       gone = true;
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+  }, [side]);
 
   const take = () => {
     const v = video.current;
@@ -68,7 +74,10 @@ export function Booth({ onDone, onMaker }: { onDone: (photo: string) => void; on
     const c = document.createElement('canvas');
     c.width = v.videoWidth;
     c.height = v.videoHeight;
-    c.getContext('2d')!.drawImage(v, 0, 0);
+    const ctx = c.getContext('2d')!;
+    // Like a selfie: the picture shows exactly what the preview showed.
+    if (mirror) (ctx.translate(c.width, 0), ctx.scale(-1, 1));
+    ctx.drawImage(v, 0, 0);
     shot.current = c;
     const img = new Image();
     img.onload = () => {
@@ -77,7 +86,7 @@ export function Booth({ onDone, onMaker }: { onDone: (photo: string) => void; on
       setState('taken');
     };
     img.src = c.toDataURL('image/jpeg', 0.92);
-    play('click');
+    play('shutter');
     setFlash(true);
     setTimeout(() => setFlash(false), 220);
     setTries((x) => x + 1);
@@ -87,9 +96,10 @@ export function Booth({ onDone, onMaker }: { onDone: (photo: string) => void; on
     setN(3);
     // Like every school photographer: the first time, nobody gets to one.
     const early = tries === 0;
-    setTimeout(() => setN(2), 800);
+    play('tap', 1.6);
+    setTimeout(() => (setN(2), play('tap', 1.6)), 800);
     if (early) return void setTimeout(take, 1350);
-    setTimeout(() => setN(1), 1600);
+    setTimeout(() => (setN(1), play('tap', 1.6)), 1600);
     setTimeout(take, 2400);
   };
   const upload = (f: File | undefined) => {
@@ -111,10 +121,14 @@ export function Booth({ onDone, onMaker }: { onDone: (photo: string) => void; on
   return (
     <div className="booth">
       <div className={`frame ${state}`}>
-        <video ref={video} autoPlay playsInline muted hidden={state === 'taken' || state === 'no'} />
-        {state === 'taken' && <img src={photo} alt="Your ID picture" />}
+        <video ref={video} className={mirror ? 'mirror' : ''} autoPlay playsInline muted hidden={state === 'taken' || state === 'no'} />
+        {state === 'taken' && <img className="fresh" src={photo} alt="Your ID picture" />}
         {(state === 'live' || state === 'count') && <div className="oval" />}
-        {state === 'count' && <b className="n">{n}</b>}
+        {state === 'count' && (
+          <b className="n" key={n}>
+            {n}
+          </b>
+        )}
         {state === 'wait' && <p>Asking for the camera…</p>}
         {state === 'no' && (
           <div className="nocam">
@@ -124,6 +138,21 @@ export function Booth({ onDone, onMaker }: { onDone: (photo: string) => void; on
         )}
         {flash && <div className="flash" />}
       </div>
+      {(state === 'live' || state === 'count') && (
+        <div className="shutter">
+          {more ? (
+            <button type="button" className="flipcam" disabled={state === 'count'} aria-label="The other camera" onClick={() => (play('tap'), setState('wait'), setSide(mirror ? 'environment' : 'user'))}>
+              <Icon n="flip" s={26} />
+            </button>
+          ) : (
+            <span />
+          )}
+          <button type="button" className={`press${state === 'count' ? ' busy' : ''}`} disabled={state === 'count'} aria-label="Take my picture" onClick={count}>
+            <i />
+          </button>
+          <span />
+        </div>
+      )}
       {state === 'taken' && tries === 1 && <Says mood="proud">Three, two, click. It is a tradition.</Says>}
       {state === 'taken' && (
         <label className="check">
@@ -132,11 +161,6 @@ export function Booth({ onDone, onMaker }: { onDone: (photo: string) => void; on
         </label>
       )}
       <div className="stack">
-        {(state === 'live' || state === 'count') && (
-          <Button wide icon="camera" disabled={state === 'count'} onClick={count}>
-            {state === 'count' ? 'Hold still' : 'Take my picture'}
-          </Button>
-        )}
         {state === 'taken' && (
           <>
             <Button wide icon="check" onClick={() => onDone(photo)}>
@@ -215,7 +239,7 @@ export function Maker({ look, onLook, onDone, label = 'That is me' }: { look: Lo
       <div className="stage">
         <canvas ref={canvas} hidden={flat} aria-label="Your character. Drag to turn it." />
         {flat && <p>This phone cannot draw in 3D. You can still choose, and use the camera for your ID.</p>}
-        <button type="button" className="round" onClick={() => (play('tap'), onLook(randomLook()))} aria-label="Surprise me">
+        <button type="button" className="round" onClick={() => (play('pop'), onLook(randomLook()))} aria-label="Surprise me">
           <Icon n="dice" />
         </button>
       </div>

@@ -1,0 +1,40 @@
+/** Everything that is taught. A new subject is one file and one line here. */
+import { useSyncExternalStore } from 'react';
+import { SUBJECTS } from './curriculum.ts';
+import type { Class, Course, Test } from './types.ts';
+
+const FILES: Record<string, () => Promise<Course>> = {
+  fop: () => import('./fop/index.ts').then((m) => m.FOP),
+};
+/** Which subjects can be opened. */
+export const OPEN = new Set(Object.keys(FILES));
+export const COURSES = new Map<string, Course>();
+/** The open subjects, in the order of the curriculum. */
+export const TAUGHT: Course[] = [];
+
+const where = new Map<string, Course>();
+/** The course that a class or a test belongs to. */
+export const courseOf = (item: string): Course => where.get(item)!;
+export const itemOf = (c: Course, id: string): Class | Test => c.classes.find((k) => k.id === id) ?? c.tests.find((t) => t.id === id)!;
+
+let ready = false;
+const ears = new Set<() => void>();
+let once: Promise<void> | null = null;
+/** The subjects lie in files of their own, so that the first screen does not have to wait for them. */
+export const load = (): Promise<void> =>
+  (once ??= Promise.all(Object.values(FILES).map((f) => f())).then((all) => {
+    for (const c of all) {
+      COURSES.set(c.id, c);
+      for (const p of c.plan) where.set(p.id, c);
+    }
+    TAUGHT.push(...SUBJECTS.flatMap((s) => COURSES.get(s.id) ?? []));
+    ready = true;
+    ears.forEach((e) => e());
+  }));
+export const useCourses = (): boolean =>
+  useSyncExternalStore(
+    (e) => (ears.add(e), () => void ears.delete(e)),
+    () => ready,
+  );
+/** How many classes there are in all open subjects. */
+export const CLASSES = (): number => TAUGHT.reduce((n, c) => n + c.classes.length, 0);

@@ -7,7 +7,7 @@ import type { Tok } from '../lang/print.ts';
 import { cut, holed, holedCode, plainLines, put, ran, type Holed, type Ran } from '../lang/variants.ts';
 import { useSave } from '../state/save.ts';
 import { Rich } from './bits.tsx';
-import { Blocks } from './Blocks.tsx';
+import { Blocks, Preview } from './Blocks.tsx';
 import { Lines, Out, Program, Toks } from './Code.tsx';
 import { play } from './sound.ts';
 
@@ -154,7 +154,7 @@ function Fill({ task, a, set, state, exam, seed }: Props<'fill', 'holes'>) {
   return (
     <>
       <Holes h={h} picks={a.picks} set={(picks) => set({ k: 'holes', picks })} state={state} exam={exam} seed={seed} />
-      {result && <Out t={result.error ? `${result.out}${result.error}` : result.out} bad={!!result.error || state === 'wrong'} label={how(result.error)} />}
+      {result && <Out live key={a.picks.join()} t={result.error ? `${result.out}${result.error}` : result.out} bad={!!result.error || state === 'wrong'} label={how(result.error)} />}
     </>
   );
 }
@@ -163,9 +163,17 @@ function FillRaw({ task, a, set, state, exam, seed }: Props<'fillraw', 'holes'>)
   return (
     <>
       <Holes h={h} picks={a.picks} set={(picks) => set({ k: 'holes', picks })} state={state} exam={exam} seed={seed} />
-      {task.out && (state === 'right' || state === 'shown') && <Out t={task.out} />}
+      {task.out && (state === 'right' || state === 'shown') && <Out live t={task.out} />}
+      {task.web && !exam && state !== 'open' && a.picks.every((p) => p !== null) && <Preview {...pageOf(task, a.picks as number[])} />}
     </>
   );
+}
+
+/** The page that comes out of it, with whatever was chosen, right or wrong. */
+function pageOf(task: Task & { t: 'fillraw' }, picks: number[]): { html: string; css?: string; js?: string; h?: number } {
+  const code = put(cut(task.code), picks);
+  const { html = '', css, h } = task.web!;
+  return task.paint === 'html' ? { html: code, css, h } : task.paint === 'css' ? { html, css: `${css ?? ''}\n${code}`, h } : { html, css, js: code, h };
 }
 
 function Bug({ task, a, set, state, exam, seed, crossed }: Props<'bug', 'bug'>) {
@@ -210,7 +218,7 @@ function Bug({ task, a, set, state, exam, seed, crossed }: Props<'bug', 'bug'>) 
           <Options n={order.length} order={order} a={a.fix ?? -1} set={(fix) => set({ k: 'bug', line: hole.line, fix })} state={state} crossed={crossed} label={(k) => <span className="oneline"><Toks toks={line(k).toks} /></span>} />
         </>
       )}
-      {over && <Out t={ran(put(cut(task.src), []), lang).out} label="Now it prints" />}
+      {over && <Out live t={ran(put(cut(task.src), []), lang).out} label="Now it prints" />}
     </>
   );
 }

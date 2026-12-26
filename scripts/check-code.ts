@@ -1,21 +1,25 @@
 /**
  * Every program in the lessons, run by the real compilers. What the app says must be what they print.
- *   node --experimental-transform-types scripts/check-code.ts [java,py,…]
+ *   node --experimental-transform-types scripts/check-code.ts [java,py,…] [fop,ipr,…]
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { programs, raws, type FoundRaw } from '../src/content/collect.ts';
-import { FOP } from '../src/content/fop/index.ts';
+import { COURSES, load } from '../src/content/courses.ts';
 import { MAKERS } from '../src/content/fop/tests.ts';
 import { seeded } from '../src/content/judge.ts';
 import { compare, REAL, type Real } from './compilers.ts';
 
-const langs = (process.argv[2]?.split(',') as Real[] | undefined) ?? REAL;
-const list = programs(FOP).map((p) => ({ name: p.where, src: p.src }));
-FOP.tests.forEach((t) => t.pool?.from.forEach((x, i) => typeof x !== 'function' && x.t === 'out' && list.push({ name: `${t.id} ${i}`, src: x.src })));
-MAKERS.forEach((m, i) => {
+const langs = process.argv[2] && process.argv[2] !== 'all' ? (process.argv[2].split(',') as Real[]) : REAL;
+const only = process.argv[3]?.split(',');
+await load();
+const courses = [...COURSES.values()].filter((c) => !only || only.includes(c.id));
+const list = courses.flatMap((c) => programs(c)).map((p) => ({ name: p.where, src: p.src }));
+courses.flatMap((c) => c.tests).forEach((t) => t.pool?.from.forEach((x, i) => typeof x !== 'function' && x.t === 'out' && list.push({ name: `${t.id} ${i}`, src: x.src })));
+if (!only || only.includes('fop'))
+  MAKERS.forEach((m, i) => {
   for (let s = 0; s < 4; s++) {
     const t = m(seeded(s * 31 + i));
     if (t.t === 'out') list.push({ name: `maker ${i + 1}`, src: t.src });
@@ -36,7 +40,7 @@ function whole({ lang, code }: FoundRaw): string {
   return `${code}\n`;
 }
 const count: Record<string, number> = {};
-for (const [i, r] of raws(FOP).entries()) {
+for (const [i, r] of courses.flatMap((c) => raws(c)).entries()) {
   if (!langs.includes(r.lang)) continue;
   const at = join(dir, `${r.lang}${i}`);
   mkdirSync(at);

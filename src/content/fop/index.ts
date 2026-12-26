@@ -1,3 +1,4 @@
+import { PEOPLE } from '../../three/looks.ts';
 import type { Course } from '../types.ts';
 import { c1, c2, c3, c4 } from './a.ts';
 import { c5, c6, c7, c8 } from './b.ts';
@@ -10,7 +11,7 @@ const classes = [c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12].map((c) => (
 export const FOP: Course = {
   id: 'fop',
   prof: {
-    who: 'colonia',
+    look: PEOPLE.colonia,
     name: 'Prof. Semi Colonia',
     about: 'Thirty years of teaching, one USB stick. If your code does not run, he looks at it for two seconds and says: “May kulang.” Something is missing. He is always right.',
     hello: 'Welcome. In this subject everybody starts at zero, also those who say they do not. Read the notes, type the code, make mistakes. I have seen all of them already.',

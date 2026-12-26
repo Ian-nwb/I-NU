@@ -1,8 +1,8 @@
-/** Marks, unlocking, and the two scales on the transcript. Pure functions, so the tests can play a whole term. */
+/** Marks, unlocking, and the grades of National University. Pure functions, so the tests can play a whole term. */
 import type { Course, Item } from '../content/types.ts';
 import type { Mark, Save } from './save.ts';
 
-export const PASS = 75;
+export const PASS = 60;
 type State = Pick<Save, 'classes' | 'marks' | 'credited'>;
 export const pct = (m: Mark | undefined): number | null => (m && m.of ? Math.round((m.got / m.of) * 100) : null);
 
@@ -18,6 +18,8 @@ export function open(s: State, c: Course, id: string): boolean {
 }
 /** What comes next. Null when the subject is finished. */
 export const next = (s: State, c: Course): Item | null => c.plan.find((p) => !done(s, p)) ?? null;
+/** How far somebody is, from 0 to 1. */
+export const progress = (s: State, c: Course): number => c.plan.filter((p) => done(s, p)).length / c.plan.length;
 
 export interface Part {
   name: string;
@@ -46,28 +48,22 @@ export function grade(s: State, c: Course): Grade {
   return { parts, soFar, final: parts.every((p) => p.done === p.of) ? soFar : null };
 }
 
-/** The scale of the one school: up to 4.00. */
-const UP: [number, string][] = [
-  [96, '4.00'],
-  [90, '3.50'],
-  [84, '3.00'],
-  [78, '2.50'],
-  [72, '2.00'],
-  [66, '1.50'],
-  [60, '1.00'],
+/** The scale of National University: from, points, and what it is called. Below 60 the subject has to be repeated. */
+export const SCALE: [from: number, points: string, name: string][] = [
+  [96, '4.0', 'Excellent'],
+  [90, '3.5', 'Very good'],
+  [84, '3.0', 'Good'],
+  [78, '2.5', 'Above satisfactory'],
+  [72, '2.0', 'Satisfactory'],
+  [66, '1.5', 'Fair'],
+  [60, '1.0', 'Passed'],
+  [0, 'R', 'Repeat'],
 ];
-/** The scale of the other one: down to 1.00. The best grade here is the worst passing one there. */
-const DOWN: [number, string][] = [
-  [97, '1.00'],
-  [94, '1.25'],
-  [91, '1.50'],
-  [88, '1.75'],
-  [85, '2.00'],
-  [82, '2.25'],
-  [79, '2.50'],
-  [76, '2.75'],
-  [75, '3.00'],
-];
-export const four = (p: number): string => UP.find(([from]) => p >= from)?.[1] ?? 'R';
-export const five = (p: number): string => DOWN.find(([from]) => p >= from)?.[1] ?? '5.00';
-export const remark = (p: number): string => (p >= 96 ? 'Excellent' : p >= 90 ? 'Very good' : p >= 84 ? 'Good' : p >= PASS ? 'Passed' : 'See you next term');
+const on = (p: number) => SCALE.find(([from]) => p >= from) ?? SCALE.at(-1)!;
+export const points = (p: number): string => on(p)[1];
+export const remark = (p: number): string => on(p)[2];
+/** The weighted average over finished subjects. Every subject has three units, so it is a plain average. A subject to repeat counts zero. */
+export function gwa(finals: number[]): string | null {
+  if (!finals.length) return null;
+  return (finals.reduce((n, p) => n + (Number(points(p)) || 0), 0) / finals.length).toFixed(2);
+}

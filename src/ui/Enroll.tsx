@@ -1,5 +1,5 @@
 /** From nobody to student: five windows, like in real life, only without the line. */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { blank, judge, ready, seeded, type Answer } from '../content/judge.ts';
 import { FOP } from '../content/fop/index.ts';
 import { LANG, ORDER } from '../content/words.ts';
@@ -11,24 +11,51 @@ import { Bar, Button, Icon, Inu, Says } from './bits.tsx';
 import { sealSvg } from './crest.ts';
 import { IdCard } from './IdCard.tsx';
 import { Booth, Maker } from './IdPhoto.tsx';
+import { calm, confetti, flip } from './motion.ts';
 import { play } from './sound.ts';
+import { Table } from './Table.tsx';
 import { TaskView } from './Tasks.tsx';
 
 export function Gate({ onEnroll, onTransfer }: { onEnroll: () => void; onTransfer: () => void }) {
+  const [opening, setOpening] = useState(false);
+  const enter = (then: () => void) => {
+    if (opening) return;
+    play('gate');
+    setOpening(true);
+    setTimeout(then, calm() ? 0 : 900);
+  };
   return (
-    <div className="gate">
-      <div className="seal" dangerouslySetInnerHTML={{ __html: sealSvg() }} />
-      <h1>Ian-nwb University</h1>
-      <p className="tag">Why pay for college?</p>
-      <div className="stack">
-        <Button wide onClick={onEnroll}>
-          Enroll
-        </Button>
-        <Button wide kind="quiet" onClick={onTransfer}>
-          I have a transfer code
-        </Button>
+    <div className={`gate${opening ? ' opening' : ''}`}>
+      <Table />
+      <i className="leaf l" aria-hidden="true" />
+      <i className="leaf r" aria-hidden="true" />
+      <svg className="buntings" viewBox="0 0 412 90" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+        {[0, 1].map((row) => (
+          <g key={row} style={{ animationDelay: `${row * -1.3}s` }}>
+            <path d={row ? 'M-10 6Q206 74 422 0' : 'M-10 -6Q100 46 206 14T422 12'} fill="none" stroke="#fff" strokeWidth="1.5" opacity=".7" />
+            {Array.from({ length: 15 }, (_, i) => {
+              const x = 4 + i * 29;
+              const k = (x + 10) / 432;
+              const y = row ? 6 * (1 - k) ** 2 + 148 * k * (1 - k) : x < 206 ? -6 * (1 - x / 206) ** 2 + 92 * (x / 206) * (1 - x / 206) + 14 * (x / 206) ** 2 : 14 * (1 - (x - 206) / 216) ** 2 - 36 * ((x - 206) / 216) * (1 - (x - 206) / 216) + 12 * ((x - 206) / 216) ** 2;
+              return <path key={i} d={`M${x - 8} ${y}h16l-8 19z`} fill={['#f2b71f', '#e2434f', '#4f8df0', '#2fa866', '#ff8fb0', '#ffffff'][(i + row * 2) % 6]} />;
+            })}
+          </g>
+        ))}
+      </svg>
+      <div className="front">
+        <div className="seal" dangerouslySetInnerHTML={{ __html: sealSvg() }} />
+        <h1>Ian-nwb University</h1>
+        <p className="tag">Why pay for college?</p>
+        <div className="stack">
+          <Button wide onClick={() => enter(onEnroll)}>
+            Enroll
+          </Button>
+          <Button wide kind="quiet" onClick={() => enter(onTransfer)}>
+            I have a transfer code
+          </Button>
+        </div>
+        <p className="small">A parody. Not connected with any real university. The lessons are real.</p>
       </div>
-      <p className="small">A parody. Not connected with any real university. The lessons are real.</p>
     </div>
   );
 }
@@ -41,7 +68,7 @@ const PROGRAMS: [string, string | null][] = [
 ];
 const WHY = ['I want to build things', 'The tuition', 'My mother said so', 'For the ID'];
 const BILL: [string, string][] = [
-  ['Tuition, 146 units', 'at ₱0.00'],
+  ['Tuition, 96 units', 'at ₱0.00'],
   ['Laboratory fee', 'your own phone'],
   ['Library fee', 'the internet is right there'],
   ['Development fee', 'we develop you'],
@@ -53,7 +80,7 @@ function Entrance({ lang, onDone }: { lang: Real; onDone: (credited: string[]) =
   const [seed] = useState(() => Date.now());
   const plan = useMemo(() => {
     const r = seeded(seed);
-    return FOP.entrance.map((e) => ({ cls: e.cls, tasks: e.tasks.map((t) => (typeof t === 'function' ? t(r) : t)) }));
+    return FOP.entrance!.map((e) => ({ cls: e.cls, tasks: e.tasks.map((t) => (typeof t === 'function' ? t(r) : t)) }));
   }, [seed]);
   const [started, setStarted] = useState(false);
   const [at, setAt] = useState<[number, number]>([0, 0]);
@@ -146,12 +173,14 @@ export function Enroll({ onOut, onIn }: { onOut: () => void; onIn: () => void })
   const tidy = name.trim().replace(/\s+/g, ' ');
 
   const pay = () => {
-    play('stamp');
+    play('cash');
+    setTimeout(() => play('stamp'), 120);
     setPaid(true);
     setPhoto(photo);
     setTimeout(() => {
       setStep(5);
-      play('done');
+      play('cheer');
+      confetti(110);
     }, 1300);
   };
   const enter = () => {
@@ -159,15 +188,23 @@ export function Enroll({ onOut, onIn }: { onOut: () => void; onIn: () => void })
     onIn();
   };
 
+  /** To the next window, with a stamp. */
+  const scroll = useRef<HTMLDivElement>(null);
+  const go = (n: number) => {
+    flip(scroll.current?.querySelector<HTMLElement>('.sheet') ?? null);
+    play('stamp');
+    setStep(n);
+  };
   return (
     <div className="page">
+      <Table />
       <Bar title={step < 5 ? `Window ${step + 1}: ${TITLES[step]}` : 'Welcome to INU'} onBack={paid ? undefined : back} />
       {step < 5 && (
         <div className="progress" aria-hidden="true">
           <i style={{ width: `${((step + 1) / 5) * 100}%` }} />
         </div>
       )}
-      <div className="scroll" key={`${step}${way}`}>
+      <div className="scroll" ref={scroll} key={`${step}${way}`}>
         {step === 0 && (
           <>
             <section className="sheet form">
@@ -198,7 +235,7 @@ export function Enroll({ onOut, onIn }: { onOut: () => void; onIn: () => void })
               </fieldset>
             </section>
             <div className="stack">
-              <Button wide disabled={!tidy} onClick={() => setStep(1)}>
+              <Button wide disabled={!tidy} onClick={() => go(1)}>
                 {tidy ? 'To window 2' : 'Fill in your name'}
               </Button>
             </div>
@@ -223,7 +260,7 @@ export function Enroll({ onOut, onIn }: { onOut: () => void; onIn: () => void })
                 onClick={() => {
                   // The exam shows code, so the choice has to be known before.
                   change(() => ({ lang }));
-                  setStep(2);
+                  go(2);
                 }}
               >
                 {LANG[lang].name} it is
@@ -231,7 +268,7 @@ export function Enroll({ onOut, onIn }: { onOut: () => void; onIn: () => void })
             </div>
           </>
         )}
-        {step === 2 && <Entrance lang={lang} onDone={(c) => (setCredited(c), setStep(3))} />}
+        {step === 2 && <Entrance lang={lang} onDone={(c) => (setCredited(c), go(3))} />}
         {step === 3 && way === 'ask' && (
           <>
             <p className="lead">Every student needs an ID. The guard will look at it, and so will you, for four years. Choose well.</p>

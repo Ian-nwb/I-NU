@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { best, blank, judge, outputs, ready, seeded } from '../src/content/judge.ts';
 import { blocksOf, isTask, pagesOf, programs } from '../src/content/collect.ts';
-import { FOP } from '../src/content/fop/index.ts';
+import { COURSES, load } from '../src/content/courses.ts';
+import { SUBJECT } from '../src/content/curriculum.ts';
 import { MAKERS } from '../src/content/fop/tests.ts';
 import { forLang, type Page, type Task } from '../src/content/types.ts';
 import { LANG, ORDER, say, VARS } from '../src/content/words.ts';
@@ -51,26 +52,28 @@ function check(t: Task, where: string, lang: Real): void {
   if (t.t === 'match') expect.soft(new Set(t.pairs.map(([, b]) => say(b, lang))).size, at).toBe(t.pairs.length);
 }
 
-describe('Fundamentals of Programming', () => {
+await load();
+describe.each([...COURSES.values()].map((c) => [SUBJECT.get(c.id)!.title, c] as const))('%s', (_, COURSE) => {
+  const makers = [...(COURSE.id === 'fop' ? MAKERS : []), ...COURSE.classes.flatMap((c) => (c.quiz ?? []).filter((x) => typeof x === 'function'))];
   test('every program runs in every language', () => {
-    for (const { where, src } of programs(FOP)) for (const lang of ORDER) expect.soft(ran(src, lang).error, `${where}\n${src}`).toBeUndefined();
+    for (const { where, src } of programs(COURSE)) for (const lang of ORDER) expect.soft(ran(src, lang).error, `${where}\n${src}`).toBeUndefined();
   });
   test('every task can be solved, and only the right way', () => {
-    for (const { where, page } of pagesOf(FOP))
+    for (const { where, page } of pagesOf(COURSE))
       for (const lang of ORDER) {
         const p = forLang(page, lang);
         if (isTask(p)) check(p, where, lang);
       }
   });
   test('quizzes and exams: every question, two hundred times', () => {
-    for (const t of FOP.tests.filter((x) => x.pool)) {
+    for (const t of COURSE.tests.filter((x) => x.pool)) {
       expect.soft(t.pool!.from.length, t.id).toBeGreaterThanOrEqual(t.pool!.n);
       t.pool!.from.forEach((x, i) => typeof x !== 'function' && ORDER.forEach((lang) => check(x, `${t.id} question ${i + 1}`, lang)));
     }
-    MAKERS.forEach((m, i) => {
+    makers.forEach((m, i) => {
       for (let s = 0; s < 200; s++) check(m(seeded(s * 7 + i)), `maker ${i + 1} seed ${s}`, ORDER[s % ORDER.length]!);
     });
-    FOP.entrance.forEach((e) => e.tasks.forEach((x) => typeof x !== 'function' && check(x, `entrance ${e.cls}`, 'java')));
+    COURSE.entrance?.forEach((e) => e.tasks.forEach((x) => typeof x !== 'function' && check(x, `entrance ${e.cls}`, 'java')));
   });
   test('every word in curly brackets exists in every language', () => {
     const known = new Set([...Object.keys(LANG.java), 'lang', 'hello']);
@@ -79,7 +82,7 @@ describe('Fundamentals of Programming', () => {
       const own = q.t === 'note' ? [q.title] : [q.q, q.why, ...(q.t === 'pick' ? q.options : [])];
       return [...own, ...blocksOf(p, lang).filter((b) => b.b !== 'raw' && b.b !== 'code').flatMap(texts)];
     };
-    for (const { where, page } of pagesOf(FOP)) for (const lang of ORDER) for (const t of prose(page, lang)) for (const m of t.matchAll(/\{(\w+)\}/g)) if (!known.has(m[1]!)) expect.soft(m[0], `${where}: ${t}`).toBe('a known word');
+    for (const { where, page } of pagesOf(COURSE)) for (const lang of ORDER) for (const t of prose(page, lang)) for (const m of t.matchAll(/\{(\w+)\}/g)) if (!known.has(m[1]!)) expect.soft(m[0], `${where}: ${t}`).toBe('a known word');
   });
   test('names in running text are either known variables, which get a dollar sign in PHP, or known words', () => {
     const words = new Set('if else while for break continue return switch match add twice f factorial base kindAverage mov al h'.split(' '));
@@ -91,16 +94,16 @@ describe('Fundamentals of Programming', () => {
       if (o.b === 'by' || o.b === 'raw' || o.b === 'code' || o.t === 'per') return [];
       return Object.entries(x).flatMap(([k, v]) => (k === 'src' || k === 'code' ? [] : spans(v)));
     };
-    const all = [...FOP.classes.flatMap((c) => spans([c.pages, c.keys])), ...FOP.tests.flatMap((t) => spans([t.pages, t.pool?.from.filter((x) => typeof x !== 'function')])), ...MAKERS.flatMap((m, i) => spans(m(seeded(i))))];
+    const all = [...COURSE.classes.flatMap((c) => spans([c.pages, c.keys])), ...COURSE.tests.flatMap((t) => spans([t.pages, t.pool?.from.filter((x) => typeof x !== 'function')])), ...makers.flatMap((m, i) => spans(m(seeded(i))))];
     for (const s of all) for (const m of s.replace(/\{\w+\}|"[^"]*"|\\./g, ' ').matchAll(/[A-Za-z]\w*/g)) if (!VARS.has(m[0]) && !words.has(m[0])) expect.soft(m[0], s).toBe('a known name');
     expect(say('`{not}(age < 18)` and `if`', 'php')).toBe('`!($age < 18)` and `if`');
     expect(say('An {arr}. {fns} and an **{arr}** of `x`', 'py')).toBe('A list. Functions and a **list** of `x`');
   });
   test('the plan holds together', () => {
-    const ids = [...FOP.classes.map((c) => c.id), ...FOP.tests.map((t) => t.id)];
-    expect.soft([...FOP.plan.map((p) => p.id)].sort()).toEqual([...ids].sort());
-    expect.soft(FOP.weights.reduce((n, w) => n + w.w, 0)).toBe(100);
-    for (const c of FOP.classes) {
+    const ids = [...COURSE.classes.map((c) => c.id), ...COURSE.tests.map((t) => t.id)];
+    expect.soft([...COURSE.plan.map((p) => p.id)].sort()).toEqual([...ids].sort());
+    expect.soft(COURSE.weights.reduce((n, w) => n + w.w, 0)).toBe(100);
+    for (const c of COURSE.classes) {
       expect.soft(c.keys.length, c.id).toBeGreaterThanOrEqual(3);
       expect.soft(c.pages.filter(isTask).length, c.id).toBeGreaterThanOrEqual(4);
     }

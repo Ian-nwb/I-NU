@@ -43,7 +43,14 @@ export function IdCard({ d, print }: { d: IdData; print?: boolean }) {
   const [back, setBack] = useState(false);
   const face = useFace(d);
   return (
-    <button type="button" className={`idcard${back ? ' back' : ''}${print ? ' printing' : ''}`} onClick={() => (play('tap'), setBack(!back))} aria-label={back ? 'Back of your ID. Turn around.' : `ID of ${d.name}. Turn around.`}>
+    <div className="lace">
+    <svg className="ribbon" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M14 0L46 52L50 60L54 52L34 0Z" fill="#23408f" />
+      <path d="M86 0L54 52L50 60L46 52L66 0Z" fill="#7a1526" />
+      <path d="M19 0L48 49M81 0L52 49" stroke="#f2b71f" strokeWidth="1.4" />
+    </svg>
+    <i className="clip" aria-hidden="true" />
+    <button type="button" className={`idcard${back ? ' back' : ''}${print ? ' printing' : ''}`} onClick={() => (play('page', 1.3), setBack(!back))} aria-label={back ? 'Back of your ID. Turn around.' : `ID of ${d.name}. Turn around.`}>
       <span className="side front">
         <i className="slot" />
         <span className="top">
@@ -80,5 +87,6 @@ export function IdCard({ d, print }: { d: IdData; print?: boolean }) {
         <small>A parody. Opens no doors, gives no discounts.</small>
       </span>
     </button>
+    </div>
   );
 }

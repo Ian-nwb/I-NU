@@ -40,15 +40,17 @@ export interface Save {
   marks: Record<string, Mark>;
   /** Scenes on campus: which answer was given. */
   scenes: Record<string, number>;
-  baon: number;
-  tulog: number;
-  barkada: number;
   /** How often the language was changed. */
   shifts: number;
   theme: 'auto' | 'day' | 'night';
   sound: boolean;
+  music: boolean;
+  /** The subject that is open on the desk. */
+  at: string;
+  /** Certificates and the diploma, with the day they were given. */
+  papers: Record<string, number>;
 }
-export const EMPTY: Save = { v: 1, n: 0, enrolled: null, name: '', why: '', no: '', lang: 'java', look: START, pic: '3d', credited: [], classes: {}, open: {}, marks: {}, scenes: {}, baon: 50, tulog: 50, barkada: 50, shifts: 0, theme: 'auto', sound: true };
+export const EMPTY: Save = { v: 1, n: 0, enrolled: null, name: '', why: '', no: '', lang: 'java', look: START, pic: '3d', credited: [], classes: {}, open: {}, marks: {}, scenes: {}, shifts: 0, theme: 'auto', sound: true, music: true, at: 'fop', papers: {} };
 const KEY = 'ian-nwb-university';
 const PHOTO = 'ian-nwb-university-photo';
 
@@ -90,6 +92,7 @@ export async function wakeUp(): Promise<void> {
 const ears = new Set<() => void>();
 const listen = (e: () => void) => (ears.add(e), () => void ears.delete(e));
 const tell = () => ears.forEach((e) => e());
+export const onSave = (f: () => void): void => void ears.add(f);
 
 export const getSave = (): Save => save;
 export function change(f: (s: Save) => Partial<Save>): void {
@@ -146,5 +149,5 @@ export function fromText(text: string): boolean {
 }
 export function dropOut(): void {
   setPhoto(null);
-  change((s) => ({ ...EMPTY, theme: s.theme, sound: s.sound }));
+  change((s) => ({ ...EMPTY, theme: s.theme, sound: s.sound, music: s.music }));
 }

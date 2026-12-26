@@ -1,7 +1,8 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { say } from '../content/words.ts';
 import { useSave } from '../state/save.ts';
 import { inuSvg, shieldSvg, type Mood } from './crest.ts';
+import { calm } from './motion.ts';
 import { play } from './sound.ts';
 
 const PATHS = {
@@ -26,6 +27,10 @@ const PATHS = {
   gear: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2',
   sheet: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7',
   flask: 'M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.4 2h11.2A1.5 1.5 0 0 0 19 19L14 9V3M7.5 15h9',
+  medal: 'M8 3l4 7 4-7M12 21a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM12 13.5l.8 1.6 1.7.2-1.3 1.2.4 1.7-1.6-.9-1.6.9.4-1.7-1.3-1.2 1.7-.2z',
+  music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  mute: 'M9 18V9M9 5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 0 1-3 3M3 3l18 18',
+  flip: 'M4 8h3L8.5 5.5h7L17 8h3v11H4zM9.2 14.5a3 3 0 0 0 5.6.6M14.8 12.5a3 3 0 0 0-5.6-.6M15 10.6v2h-2M9 16.4v-2h2',
   turn: 'M5 12a7 7 0 1 1 2.2 5M5 12l-2-2.5M5 12l2.8-1.8',
 } as const;
 export type IconName = keyof typeof PATHS;
@@ -62,13 +67,13 @@ function rich(t: string): ReactNode[] {
 /** Code in a sentence may break after a dot or a bracket, before it breaks in the middle of a word. */
 const breaks = (t: string): ReactNode[] => t.split(/(?<=[.(,/])/).flatMap((x, i) => (i ? [<wbr key={i} />, x] : [x]));
 
-export const Inu = ({ mood = 'happy', cap, size = 56 }: { mood?: Mood; cap?: boolean; size?: number }) => <span className="inu" style={{ width: size }} dangerouslySetInnerHTML={{ __html: inuSvg(mood, cap) }} />;
+export const Inu = ({ mood = 'happy', cap, size = 56, does }: { mood?: Mood; cap?: boolean; size?: number; /** jump, tilt or dance */ does?: 'jump' | 'tilt' | 'dance' }) => <span className={`inu ${mood}${does ? ` ${does}` : ''}`} style={{ width: size }} dangerouslySetInnerHTML={{ __html: inuSvg(mood, cap) }} />;
 export const Shield = ({ size = 40 }: { size?: number }) => <span className="shield" style={{ width: size }} dangerouslySetInnerHTML={{ __html: shieldSvg(size) }} />;
 
 /** The dog says something. */
 export const Says = ({ mood, children }: { mood?: Mood; children: ReactNode }) => (
-  <div className="says">
-    <Inu mood={mood} />
+  <div className={`says ${mood ?? ''}`}>
+    <Inu mood={mood} does={mood === 'proud' ? 'jump' : mood === 'think' ? 'tilt' : undefined} />
     <div className="bubble">{children}</div>
   </div>
 );
@@ -85,6 +90,30 @@ export const Bar = ({ title, onBack, right, icon = 'back' }: { title: ReactNode;
     {right}
   </header>
 );
+/** The red pen of the teacher. */
+export const Pen = ({ ok }: { ok: boolean }) => (
+  <svg className={`pen ${ok ? 'ok' : 'no'}`} viewBox="0 0 100 80" aria-hidden="true">
+    <path pathLength="1" d={ok ? 'M10 44C20 52 28 62 34 72C46 42 66 18 94 6' : 'M16 12C40 30 62 50 84 72'} />
+    {!ok && <path pathLength="1" d="M82 10C62 32 38 54 14 70" />}
+  </svg>
+);
+/** A number that counts up to where it belongs. */
+export function Count({ to, ms = 900, dp = 0 }: { to: number; ms?: number; dp?: number }) {
+  const [n, setN] = useState(calm() ? to : 0);
+  useEffect(() => {
+    if (calm()) return setN(to);
+    let raf = 0;
+    const first = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - first) / ms);
+      setN(to * (1 - (1 - k) ** 3));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to, ms]);
+  return <>{n.toFixed(dp)}</>;
+}
 export const Meter = ({ v, label }: { v: number; label: string }) => (
   <div className="meter" role="img" aria-label={`${label}: ${Math.round(v)} percent`}>
     <i style={{ width: `${v}%` }} />

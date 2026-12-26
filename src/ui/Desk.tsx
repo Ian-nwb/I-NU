@@ -1,26 +1,28 @@
 /** The registrar: everything with a stamp on it. */
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
+import { CLASSES, COURSES, TAUGHT } from '../content/courses.ts';
 import { IAN, SUBJECTS, TERMS } from '../content/curriculum.ts';
-import { FOP } from '../content/fop/index.ts';
 import { LANG, ORDER } from '../content/words.ts';
-import { five, four, grade, remark } from '../state/grades.ts';
+import { grade, gwa, points, remark, SCALE } from '../state/grades.ts';
 import { change, dropOut, fromText, getSave, setPhoto, toText, usePhoto, useSave, type Real } from '../state/save.ts';
 import { useBack } from './back.ts';
 import { Bar, Button, Icon, Inu, Says, type IconName } from './bits.tsx';
 import { Face } from './Campus.tsx';
+import { Drawer } from './Certificate.tsx';
 import { useCopy } from './Code.tsx';
 import { IdCard, useFace } from './IdCard.tsx';
 import { Booth, Maker } from './IdPhoto.tsx';
 import { play } from './sound.ts';
 
-export type Counter = 'tor' | 'language' | 'picture' | 'transfer' | 'capstone' | 'settings' | 'about';
+export type Counter = 'papers' | 'tor' | 'language' | 'picture' | 'transfer' | 'capstone' | 'settings' | 'about';
 const LIST: [Counter, IconName, string, string][] = [
-  ['tor', 'sheet', 'Transcript of records', 'Your grades, on two scales at once'],
+  ['tor', 'sheet', 'Transcript of records', 'Your grades, on the scale of NU'],
+  ['papers', 'medal', 'Certificates and diploma', 'One for every subject, and the big one'],
   ['picture', 'camera', 'New ID picture', 'Camera or 3D character'],
   ['language', 'swap', 'Shift to another language', 'Java today, Go tomorrow'],
   ['capstone', 'chat', 'Capstone', 'Talk to Ian'],
   ['transfer', 'out', 'Transfer credentials', 'Take your progress to another phone or to the website'],
-  ['settings', 'gear', 'Settings', 'Day, night, sound'],
+  ['settings', 'gear', 'Settings', 'Day and night, music, sounds'],
   ['about', 'book', 'About', 'Who made this, and why'],
 ];
 
@@ -62,6 +64,12 @@ export function CounterPage({ id, onClose, onLeave }: { id: Counter; onClose: ()
   switch (id) {
     case 'tor':
       return <Tor onClose={onClose} />;
+    case 'papers':
+      return (
+        <Page title="Certificates and diploma" onClose={onClose}>
+          <Drawer />
+        </Page>
+      );
     case 'language':
       return <Shift onClose={onClose} />;
     case 'picture':
@@ -80,7 +88,9 @@ export function CounterPage({ id, onClose, onLeave }: { id: Counter; onClose: ()
 function Tor({ onClose }: { onClose: () => void }) {
   const save = useSave();
   const face = useFace({ ...save, photo: usePhoto() });
-  const g = grade(save, FOP);
+  const rows = SUBJECTS.filter((s) => s.id !== 'cap').map((s) => ({ s, g: COURSES.has(s.id) ? grade(save, COURSES.get(s.id)!) : null }));
+  const finals = rows.map((r) => r.g?.final).filter((x): x is number => x != null);
+  const passed = finals.filter((x) => points(x) !== 'R').length;
   return (
     <Page title="Transcript of records" onClose={onClose}>
       <section className="sheet form tor">
@@ -97,37 +107,64 @@ function Tor({ onClose }: { onClose: () => void }) {
             </p>
           </div>
         </header>
+        <div className="average">
+          <div>
+            <b>{gwa(finals) ?? '–'}</b>
+            GWA
+          </div>
+          <div>
+            <b>{passed * 3}</b>
+            units earned
+          </div>
+          <div>
+            <b>
+              {passed}/{TAUGHT.length}
+            </b>
+            subjects
+          </div>
+        </div>
         <table>
-          <thead>
-            <tr>
-              <th>Subject</th>
-              <th>Up to 4.00</th>
-              <th>Down to 1.00</th>
-            </tr>
-          </thead>
           <tbody>
-            <tr>
-              <th colSpan={3}>Year 1, {TERMS[0]!.toLowerCase()}</th>
-            </tr>
-            <tr>
-              <td>
-                Fundamentals of Programming
-                <small>{g.soFar === null ? 'Nothing handed in yet' : g.final === null ? `So far: ${g.soFar}%` : `${remark(g.final)}, ${g.final}%`}</small>
-              </td>
-              <td>{g.soFar === null ? '–' : four(g.soFar)}</td>
-              <td>{g.soFar === null ? '–' : five(g.soFar)}</td>
-            </tr>
-            <tr>
-              <td>
-                Introduction to Computing
-                <small>Not open yet</small>
-              </td>
-              <td>–</td>
-              <td>–</td>
-            </tr>
+            {[1, 2, 3, 4].flatMap((year) =>
+              [1, 2, 3].map((term) => {
+                const list = rows.filter((r) => r.s.year === year && r.s.term === term);
+                return (
+                  !!list.length && (
+                    <Fragment key={`${year}${term}`}>
+                      <tr>
+                        <th colSpan={2}>
+                          Year {year}, {TERMS[term - 1]!.toLowerCase()}
+                        </th>
+                      </tr>
+                      {list.map(({ s, g }) => (
+                        <tr key={s.id}>
+                          <td>
+                            {s.title}
+                            {g && g.soFar !== null && <small>{g.final === null ? `In progress, ${g.soFar}% so far` : `${remark(g.final)}, ${g.final}%`}</small>}
+                          </td>
+                          <td>{g?.final != null ? points(g.final) : g?.soFar != null ? 'INC' : '–'}</td>
+                        </tr>
+                      ))}
+                    </Fragment>
+                  )
+                );
+              }),
+            )}
           </tbody>
         </table>
-        <p>This school has two parents. One counts up to 4.00, the other counts down to 1.00. So a 1.00 is either the best grade there is, or the worst one that still passes. Please explain that to your mother yourself.</p>
+        <h3>How NU counts</h3>
+        <table className="scale">
+          <tbody>
+            {SCALE.map(([from, p, name], i) => (
+              <tr key={p}>
+                <td>{p}</td>
+                <td>{i ? (from ? `${from} to ${SCALE[i - 1]![0] - 1}%` : 'below 60%') : `${from} to 100%`}</td>
+                <td>{name}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="small">INC means incomplete: something is not handed in yet.</p>
         <p className="small">A parody. Not a real transcript, and good for nothing except your wall.</p>
       </section>
     </Page>
@@ -279,7 +316,7 @@ function Capstone({ onClose }: { onClose: () => void }) {
         </a>
         <p className="small">This opens your browser. It is the only thing in this app that needs the internet.</p>
       </section>
-      <Says>When you have finished everything, Ian gives you a clearance code for your graduation. The box for it opens together with Year 4.</Says>
+      <Says>He is not a bot. He sleeps sometimes, so give him a day.</Says>
     </Page>
   );
 }
@@ -298,8 +335,20 @@ function Settings({ onClose, onLeave }: { onClose: () => void; onLeave: () => vo
             </button>
           ))}
         </div>
+        <h2>Noise</h2>
         <label className="check">
-          <input type="checkbox" checked={save.sound} onChange={(e) => change(() => ({ sound: e.target.checked }))} />
+          <input type="checkbox" checked={save.music} onChange={(e) => change(() => ({ music: e.target.checked }))} />
+          <span>Music</span>
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={save.sound}
+            onChange={(e) => {
+              change(() => ({ sound: e.target.checked }));
+              play('bark');
+            }}
+          />
           <span>Sounds</span>
         </label>
       </section>
@@ -332,6 +381,7 @@ function Settings({ onClose, onLeave }: { onClose: () => void; onLeave: () => vo
   );
 }
 
+declare const VERSION: string;
 /** Never broken in two at the hyphen. */
 const Name = () => <span className="whole">Ian-nwb</span>;
 
@@ -348,12 +398,13 @@ function About({ onClose }: { onClose: () => void }) {
           This game is made by <Name /> because the IT industry is dying.
         </p>
         <p>
-          {majors} subjects and a capstone, for 0 pesos. Fundamentals of Programming is open, the others follow one by one. Every program in the lessons was run with the real tools of all seven languages.
+          {TAUGHT.length} of {majors} subjects are open, with {CLASSES()} classes, for 0 pesos. Every program in the lessons was run with the real tools of all seven languages.
         </p>
+        <p>The music and every sound were made for this app. The hymn has no words, because nobody would know them.</p>
         <h3>The small print</h3>
         <p>This is a parody. It is not connected with National University, the Polytechnic University of the Philippines, or any other school. All professors and students are invented. You get no degree here, only the knowledge.</p>
         <p>It works without the internet. Nothing you do here leaves your device, and neither does your photo.</p>
-        <p className="small">Version 0.1. Fonts: Besley and Atkinson Hyperlegible, SIL Open Font License.</p>
+        <p className="small">Version {VERSION}. Fonts: Besley, Atkinson Hyperlegible and Kalam, SIL Open Font License.</p>
       </section>
       <div className="prof card">
         <Face who="registrar" size={72} />

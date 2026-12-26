@@ -29,7 +29,7 @@ async (seconds = 90) => {
   };
   while (time() < seconds) {
     if (page()?.querySelector('.finish')) return { done: true, pages, moves, seconds: time() };
-    const on = button(/^(Next|Finish)$/);
+    const on = button(/^(Next|Finish|Sit down|Start)$/);
     const go = on ?? button(/^Show me$/) ?? button(/^(Check|Run it)$/);
     if (on) pages++;
     const field = all('.field input:not([readonly])')[0];

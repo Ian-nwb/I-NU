@@ -2,15 +2,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { best, blank, judge, ready, type Answer } from '../content/judge.ts';
 import { forLang, type Course, type Note, type Page, type Task } from '../content/types.ts';
-import { head } from '../content/words.ts';
-import { attended, bookmark, graded, useSave } from '../state/save.ts';
+import { head, say } from '../content/words.ts';
+import { attended, bookmark, getSave, graded, useSave } from '../state/save.ts';
+import { next as following } from '../state/grades.ts';
+import { portrait } from '../three/studio.ts';
 import { useBack } from './back.ts';
-import { Bar, Button, Inu, Rich, Says } from './bits.tsx';
+import { Bar, Button, Count, Inu, Pen, Rich, Says } from './bits.tsx';
 import { Blocks } from './Blocks.tsx';
-import { play } from './sound.ts';
+import { Finale } from './Finale.tsx';
+import { confetti, flip } from './motion.ts';
+import { play, useSong } from './sound.ts';
 import { TaskView, type State } from './Tasks.tsx';
 
-export function Player({ course, id, onClose, onNext }: { course: Course; id: string; onClose: () => void; onNext: () => void }) {
+/** What professors say while everybody is still looking for a chair. */
+const WORDS = ['Phones away. Except for this one.', 'Late again? I mean everybody.', 'Get your notes out. This will be on the exam.', 'Who can tell me what we did last time? Nobody? Good.', 'You at the back. Yes, you. In front, please.', 'This is the class that people understand years later. You get it today.', 'Is the aircon on? No? Then we learn fast.', 'Questions are free. Silence costs points.', 'I will only say this once. It is written down anyway.'];
+
+export function Player({ course, id, night, onClose, onNext }: { course: Course; id: string; night: boolean; onClose: () => void; onNext: () => void }) {
   const save = useSave();
   const cls = course.classes.find((c) => c.id === id);
   const test = course.tests.find((t) => t.id === id);
@@ -22,7 +29,13 @@ export function Player({ course, id, onClose, onNext }: { course: Course; id: st
   const [score, setScore] = useState(() => ({ got: save.open[id]?.got ?? 0, of: save.open[id]?.of ?? 0 }));
   const [end, setEnd] = useState(false);
   const top = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLElement>(null);
+  /** Before the first page the title stands on the board. */
+  const [board, setBoard] = useState(far === 0);
+  /** This was the last thing that was missing in this subject. */
+  const [last, setLast] = useState(false);
   useBack(true, onClose);
+  useSong(night ? 'night' : 'campus', 0.5, 1);
 
   const page = forLang(pages[at]!, save.lang);
   const isTask = page.t !== 'note';
@@ -39,6 +52,8 @@ export function Player({ course, id, onClose, onNext }: { course: Course; id: st
     bookmark(id, n, s.got, s.of);
   };
   const turn = (to: number) => {
+    flip(sheet.current, to < at);
+    play('page');
     const p = forLang(pages[to]!, save.lang);
     setAt(to);
     setA(fresh(p, to < far));
@@ -50,14 +65,30 @@ export function Player({ course, id, onClose, onNext }: { course: Course; id: st
   // In braces: newer browsers return a promise from scrollTo, and React would take it for a clean-up.
   useEffect(() => {
     top.current?.scrollTo({ top: 0 });
-  }, [at, end]);
+    // A yellow marker goes over what matters, as soon as it can be seen.
+    const seen = new IntersectionObserver((all) =>
+      all
+        .filter((x) => x.isIntersecting)
+        .forEach((x, i) => {
+          (x.target as HTMLElement).style.setProperty('--wait', `${0.45 + i * 0.3}s`);
+          x.target.classList.add('lit');
+          seen.unobserve(x.target);
+        }),
+    );
+    sheet.current?.querySelectorAll('p strong, li strong').forEach((x) => seen.observe(x));
+    return () => seen.disconnect();
+  }, [at, end, board]);
 
   const next = () => {
     if (at < pages.length - 1) return turn(at + 1);
     const [got, of] = [score.got, Math.max(1, score.of)];
+    const before = following(getSave(), course);
     if (cls) attended(id, got, of);
     else graded(id, got, of);
-    play('done');
+    flip(sheet.current);
+    play(cls ? 'bell' : 'cheer');
+    if (got / of >= 0.6) setTimeout(() => confetti(got / of >= 0.9 ? 120 : 70), 250);
+    setLast(before !== null && following(getSave(), course) === null);
     setEnd(true);
   };
   const settle = (points: number) => {
@@ -98,10 +129,13 @@ export function Player({ course, id, onClose, onNext }: { course: Course; id: st
         <Bar title={title} onBack={onClose} icon="close" />
         <div className="scroll" ref={top}>
           <section className={`sheet ${cls ? 'binder' : 'lab'} finish`}>
-            <Inu mood={pct >= 60 ? 'proud' : 'think'} cap size={120} />
+            <Inu mood={pct >= 60 ? 'proud' : 'think'} cap size={120} does={pct >= 60 ? 'dance' : 'tilt'} />
             <h2>{cls ? 'Class dismissed' : 'Handed in'}</h2>
             <p>
-              {pct}% right the first time.{' '}
+              <strong>
+                <Count to={pct} />%
+              </strong>{' '}
+              right the first time.{' '}
               {pct >= 90 ? 'Did you do this before?' : pct >= 60 ? 'That will do nicely.' : 'The point is that you know it now. Do it once more tomorrow, and it stays.'}
             </p>
             {cls && (
@@ -118,6 +152,7 @@ export function Player({ course, id, onClose, onNext }: { course: Course; id: st
               </>
             )}
           </section>
+          {last && <Finale course={course} />}
         </div>
         <footer className="foot">
           <Button kind="plain" onClick={onClose}>
@@ -129,16 +164,39 @@ export function Player({ course, id, onClose, onNext }: { course: Course; id: st
     );
   }
 
+  if (board)
+    return (
+      <div className="page">
+        <Bar title={title} onBack={onClose} icon="close" />
+        <div className="scroll front">
+          <section className="chalkboard">
+            <h2>{title}</h2>
+            <p>{cls ? `After this you can ${say(cls.goal, save.lang)}.` : head(test!.about, save.lang)}</p>
+            <i className="tray" aria-hidden="true" />
+          </section>
+          <div className="podium">
+            <img src={portrait(course.prof.look, { w: 420, h: 460, close: 1, turn: 0.28 })} alt="" />
+            <p className="bubble">{WORDS[(course.classes.indexOf(cls!) + course.id.length + WORDS.length) % WORDS.length]}</p>
+          </div>
+        </div>
+        <footer className="foot">
+          <Button wide onClick={() => (play('page'), setBoard(false))}>
+            {cls ? 'Sit down' : 'Start'}
+          </Button>
+        </footer>
+      </div>
+    );
+
   const over = state === 'right' || state === 'shown';
   const runs = page.t === 'fill';
   return (
     <div className="page">
       <Bar title={title} onBack={onClose} icon="close" right={<span className="count">{at + 1}/{pages.length}</span>} />
-      <div className="progress" aria-hidden="true">
+      <div className="progress pencil" aria-hidden="true">
         <i style={{ width: `${((at + (over || !isTask ? 1 : 0)) / pages.length) * 100}%` }} />
       </div>
       <div className="scroll" ref={top}>
-        <section className={`sheet ${test ? 'lab' : 'binder'}`} key={at}>
+        <section ref={sheet} className={`sheet ${test ? 'lab' : 'binder'}${state === 'wrong' ? ' shake' : ''}${state === 'right' ? ' yes' : ''}`} key={at}>
           {page.t === 'note' ? (
             <>
               <h2>{head(page.title, save.lang)}</h2>
@@ -147,6 +205,8 @@ export function Player({ course, id, onClose, onNext }: { course: Course; id: st
           ) : (
             <TaskView task={page} a={a} set={change} state={state} crossed={crossed} />
           )}
+          {state === 'right' && <Pen ok />}
+          {state === 'wrong' && <Pen key={tries} ok={false} />}
         </section>
         {page.t !== 'note' && state !== 'open' && (
           <Says mood={state === 'right' ? 'proud' : state === 'wrong' ? 'think' : 'happy'}>

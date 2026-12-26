@@ -1,6 +1,6 @@
 {
   "name": "ian-nwb-university",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Ian-nwb University. Why pay for college? A parody of college life with a real BSIT-MWA course inside. For Android and the browser, fully offline.",
   "type": "module",
@@ -22,6 +22,8 @@
     "@fontsource-variable/atkinson-hyperlegible-mono": "^6.0.0",
     "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
     "@fontsource-variable/besley": "^5.2.0",
+    "@fontsource/kalam": "^6.0.0",
+    "@fontsource/patrick-hand": "^6.0.0",
     "gsap": "^3.15.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

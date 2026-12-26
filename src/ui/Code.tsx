@@ -65,12 +65,15 @@ const clip = (t: string): string => {
   const all = t.replace(/\n+$/, '').split('\n');
   return (all.length > 16 ? [...all.slice(0, 5), '…', all.at(-1)] : all).join('\n');
 };
-export const Out = ({ t, label = 'It prints', bad }: { t: string; label?: string; bad?: boolean }) => (
-  <div className={`out${bad ? ' bad' : ''}`}>
-    <span>{label}</span>
-    <pre>{clip(t) || '(nothing)'}</pre>
-  </div>
-);
+export const Out = ({ t, label = 'It prints', bad, live }: { t: string; label?: string; bad?: boolean; /** It was started just now. */ live?: boolean }) => {
+  const text = clip(t) || '(nothing)';
+  return (
+    <div className={`out${bad ? ' bad' : ''}${live ? ' live' : ''}`} style={live ? ({ '--lines': text.split('\n').length } as React.CSSProperties) : undefined}>
+      <span>{label}</span>
+      <pre>{text}</pre>
+    </div>
+  );
+};
 
 /** A program in the small language, in the language of the student. */
 export function Program({ src, out, cap }: { src: string; out: boolean; cap?: string }) {

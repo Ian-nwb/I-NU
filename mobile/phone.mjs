@@ -53,7 +53,9 @@ async function open() {
     if (m.id) return open.get(m.id)?.(m), open.delete(m.id);
     if (m.method === 'Runtime.exceptionThrown') problems.push(`Error in the app: ${m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text}`);
     if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') problems.push(`In the log of the app: ${m.params.entry.text} ${m.params.entry.url ?? ''}`);
-    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') problems.push(`In the console of the app: ${m.params.args.map((a) => a.value ?? a.description).join(' ')}`);
+    // Capacitor writes the size of the status bar into the page before there is a page. It tries again a moment later.
+    const early = /Error injecting safe area CSS/.test(JSON.stringify(m.params?.args ?? ''));
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error' && !early) problems.push(`In the console of the app: ${m.params.args.map((a) => a.value ?? a.description).join(' ')}`);
   };
   const send = (method, params = {}) => new Promise((ok) => (open.set(++n, ok), ws.send(JSON.stringify({ id: n, method, params }))));
   await send('Runtime.enable');
@@ -105,7 +107,8 @@ say(await app.js(`JSON.stringify({ browser: navigator.userAgent.match(/Chrome\\/
 shot('1-gate');
 await app.measure();
 await app.touch('.gate .btn.main');
-await app.until(`!!document.querySelector('.field input')`, 'a touch leads to window 1');
+await app.until(`!!document.querySelector('.field input')`, 'a touch opens the gate');
+await wait(700);
 await app.touch('.field input');
 shell('input', 'text', 'Juan%sDela%sCruz');
 await wait(500);
@@ -137,7 +140,7 @@ if (yes) shell('input', 'tap', String((+yes[1] + +yes[3]) / 2), String((+yes[2] 
 await app.until(`!!document.querySelector('.frame.live, .frame.no')`, 'then there is a picture, or a way without one', 30);
 if (await app.js(`!!document.querySelector('.frame.live')`)) {
   await wait(1500);
-  await press('Take my picture');
+  await app.touch('.shutter .press');
   await app.until(`!!document.querySelector('.frame.taken')`, 'the picture is taken');
   shot('3-picture');
   await press('Print this on my ID');
@@ -153,30 +156,41 @@ await app.until(`!!document.querySelector('.idcard')`, 'the ID is printed');
 await wait(1800);
 shot('4-id');
 await press('Go to campus');
-await app.until(`!!document.querySelector('.nextup')`, 'the campus is there');
+await app.until(`!!document.querySelector('.slip')`, 'the campus is there');
 await wait(2500);
 // Without a graphics card there is a flat dog instead of the building. Both are fine.
 say('      The campus is', (await app.js(`!!document.querySelector('.sky canvas:not([hidden])')`)) ? 'drawn in 3D' : 'flat');
 shot('5-campus');
 
-await app.touch('.nextup .btn');
-await app.until(`!!document.querySelector('.sheet.binder')`, 'a touch opens the first class');
+// Certificates go to the gallery, and to other apps. One gray dot is enough to see whether the way is free.
+const dot = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const saved = await app.js(`Capacitor.nativePromise('Picture', 'save', { name: 'test.png', data: '${dot}' }).then(() => 'ok', (e) => e.message)`);
+must(saved === 'ok' && /test/.test(shell('content', 'query', '--uri', 'content://media/external/images/media', '--projection', '_display_name')), `a picture lands in the gallery (${saved})`);
+const shared = await app.js(`Capacitor.nativePromise('Picture', 'share', { name: 'test.png', data: '${dot}', title: 'Test' }).then(() => 'ok', (e) => e.message)`);
+await wait(2500);
+must(shared === 'ok' && /ChooserActivity|ResolverActivity|intentresolver/i.test(shell('dumpsys', 'activity', 'activities')), `and in the list of other apps (${shared})`);
+shell('input', 'keyevent', 'KEYCODE_BACK');
+await wait(1200);
+
+await app.touch('.slip .btn');
+await app.until(`!!document.querySelector('.chalkboard')`, 'a touch opens the first class');
+await wait(2200);
 shot('6-class');
 shell('input', 'keyevent', 'KEYCODE_BACK');
 await wait(800);
-must(await app.js(`!document.querySelector('.sheet.binder')`), 'the back button of the phone closes the class');
+must(await app.js(`!document.querySelector('.chalkboard')`), 'the back button of the phone closes the class');
 must(shell('dumpsys', 'activity', 'activities').split('\n').some((l) => /ResumedActivity/.test(l) && l.includes(appId)), 'and the app is still open');
 
 const CLASSES = 5;
 for (let i = 0; i < CLASSES; i++) {
-  const title = await app.js(`document.querySelector('.nextup h2').textContent`);
-  await press((await app.js(`document.querySelector('.nextup .btn').textContent`)).trim());
+  const title = await app.js(`document.querySelector('.slip h2').textContent`);
+  await press((await app.js(`document.querySelector('.slip .btn').textContent`)).trim());
   const r = await app.js(`(${robot})(80)`, 110);
   must(r.done, `${title}: ${r.pages} pages, ${r.moves} moves, ${r.seconds} s ${r.text ?? ''}`);
   if (!r.done) break;
   await press('Done for now');
 }
-const before = await app.js(`document.querySelector('.nextup h2').textContent`);
+const before = await app.js(`document.querySelector('.slip h2').textContent`);
 app.close();
 
 say('Killing the app right after the last class, and opening it again at night');
@@ -184,9 +198,9 @@ shell('am', 'force-stop', appId);
 shell('cmd', 'uimode', 'night', 'yes');
 await wait(1000);
 app = await open();
-await app.until(`!!document.querySelector('.nextup')`, 'it starts again, and the student is still enrolled');
+await app.until(`!!document.querySelector('.slip')`, 'it starts again, and the student is still enrolled');
 await wait(2500);
-must((await app.js(`document.querySelector('.nextup h2').textContent`)) === before, `it goes on with “${before}”`);
+must((await app.js(`document.querySelector('.slip h2').textContent`)) === before, `it goes on with “${before}”`);
 must(await app.js(`document.documentElement.dataset.theme === 'night'`), 'it notices that it is night');
 shot('7-night');
 app.close();
