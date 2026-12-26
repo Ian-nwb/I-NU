@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { best, blank, judge, outputs, ready, seeded } from '../src/content/judge.ts';
 import { blocksOf, isTask, pagesOf, programs } from '../src/content/collect.ts';
+import initSqlJs from 'sql.js';
+import { ask } from '../src/content/ask.ts';
 import { COURSES, load } from '../src/content/courses.ts';
+import { DB } from '../src/content/db.ts';
 import { SUBJECT } from '../src/content/curriculum.ts';
 import { MAKERS } from '../src/content/fop/tests.ts';
 import { forLang, type Page, type Task } from '../src/content/types.ts';
@@ -80,12 +83,13 @@ describe.each([...COURSES.values()].map((c) => [SUBJECT.get(c.id)!.title, c] as 
     const prose = (p: Page, lang: Real): string[] => {
       const q = forLang(p, lang);
       const own = q.t === 'note' ? [q.title] : [q.q, q.why, ...(q.t === 'pick' ? q.options : [])];
-      return [...own, ...blocksOf(p, lang).filter((b) => b.b !== 'raw' && b.b !== 'code').flatMap(texts)];
+      return [...own, ...blocksOf(p, lang).filter((b) => !['raw', 'code', 'sql', 'try', 'web'].includes(b.b)).flatMap(texts)];
     };
-    for (const { where, page } of pagesOf(COURSE)) for (const lang of ORDER) for (const t of prose(page, lang)) for (const m of t.matchAll(/\{(\w+)\}/g)) if (!known.has(m[1]!)) expect.soft(m[0], `${where}: ${t}`).toBe('a known word');
+    for (const { where, page } of pagesOf(COURSE)) for (const lang of ORDER) for (const t of prose(page, lang)) for (const m of t.matchAll(/\{([a-z]+)\}/g)) if (!known.has(m[1]!)) expect.soft(m[0], `${where}: ${t}`).toBe('a known word');
   });
-  test('names in running text are either known variables, which get a dollar sign in PHP, or known words', () => {
-    const words = new Set('if else while for break continue return switch match add twice f factorial base kindAverage mov al h'.split(' '));
+  test.runIf(SUBJECT.get(COURSE.id)!.own)('variables in the running text get a dollar sign in PHP', () => {
+    // Everything that is a variable somewhere in the programs of this subject.
+    const vars = new Set(programs(COURSE).flatMap((p) => [...p.src.matchAll(/^\s*([a-zA-Z]\w*)(?=(: [\w<>, ]+)? = )|\bfor (\w+)(?: in)|\((?:self, )?(\w+)(?=: )|, (\w+)(?=: )/gm)].flatMap((m) => [m[1], m[3], m[4], m[5]])).filter((x): x is string => !!x));
     const spans = (x: unknown): string[] => {
       if (typeof x === 'string') return [...x.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
       if (Array.isArray(x)) return x.flatMap(spans);
@@ -95,9 +99,34 @@ describe.each([...COURSES.values()].map((c) => [SUBJECT.get(c.id)!.title, c] as 
       return Object.entries(x).flatMap(([k, v]) => (k === 'src' || k === 'code' ? [] : spans(v)));
     };
     const all = [...COURSE.classes.flatMap((c) => spans([c.pages, c.keys])), ...COURSE.tests.flatMap((t) => spans([t.pages, t.pool?.from.filter((x) => typeof x !== 'function')])), ...makers.flatMap((m, i) => spans(m(seeded(i))))];
-    for (const s of all) for (const m of s.replace(/\{\w+\}|"[^"]*"|\\./g, ' ').matchAll(/[A-Za-z]\w*/g)) if (!VARS.has(m[0]) && !words.has(m[0])) expect.soft(m[0], s).toBe('a known name');
+    for (const s of all) for (const m of s.replace(/^~.*|\{\w+\}|"[^"]*"|\\./g, ' ').matchAll(/(?<![\w.])[A-Za-z]\w*(?!\w|\()/g)) if (!VARS.has(m[0]) && vars.has(m[0])) expect.soft(m[0], s).toBe('in the list VARS, or behind a ~');
+    expect(say('`~{a: 1}` and `~/a`', 'php')).toBe('`{a: 1}` and `/a`');
     expect(say('`{not}(age < 18)` and `if`', 'php')).toBe('`!($age < 18)` and `if`');
     expect(say('An {arr}. {fns} and an **{arr}** of `x`', 'py')).toBe('A list. Functions and a **list** of `x`');
+  });
+  test('databases answer every question, and a wrong choice changes the answer', async () => {
+    const engine = await initSqlJs();
+    const same = (db: string, q: string) => {
+      const a = ask(engine, DB[db]!, q);
+      return a.error ? `error ${a.error}` : JSON.stringify([a.cols, a.rows, a.changed]);
+    };
+    const all = [...pagesOf(COURSE), ...COURSE.classes.flatMap((c) => (c.quiz ?? []).filter((x) => typeof x !== 'function').map((page) => ({ where: `${c.id} quiz`, page: page as Page })))];
+    for (const { where, page } of all) {
+      for (const b of blocksOf(page, 'java')) {
+        if (b.b === 'sql' || (b.b === 'try' && b.kind === 'sql')) {
+          const q = b.b === 'sql' ? b.q : b.code;
+          expect.soft(DB[b.db!], `${where}: ${b.db}`).toBeTruthy();
+          if (!/-- error/.test(q)) expect.soft(same(b.db!, q), `${where}\n${q}`).not.toMatch(/^error/);
+          else expect.soft(same(b.db!, q), `${where}\n${q}`).toMatch(/^error/);
+        }
+      }
+      const t = page as Task;
+      if (t.t !== 'fillraw' || !t.db) continue;
+      const c = cut(t.code);
+      const right = same(t.db, put(c, []));
+      expect.soft(right, `${where}\n${put(c, [])}`).not.toMatch(/^error/);
+      c.holes.forEach((options, i) => options.forEach((o, k) => k && expect.soft(same(t.db!, put(c, c.holes.map((_, j) => (j === i ? k : 0)))), `${where}: "${o}" gives the same answer\n${t.code}`).not.toBe(right)));
+    }
   });
   test('the plan holds together', () => {
     const ids = [...COURSE.classes.map((c) => c.id), ...COURSE.tests.map((t) => t.id)];

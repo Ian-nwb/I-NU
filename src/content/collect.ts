@@ -10,7 +10,7 @@ export interface Found {
 }
 export interface FoundRaw {
   where: string;
-  lang: Real;
+  lang: Real | 'js';
   code: string;
   out: string;
   input?: string;
@@ -27,28 +27,40 @@ export const blocksOf = (p: Page, lang: Real): Block[] => {
   return all.flatMap((b) => (b.b === 'by' ? (b.on[lang] ?? []) : [b]));
 };
 
-/** Programs in the small language: from notes, from tasks, from the reviewer. */
-export function programs(c: Course): Found[] {
-  const all: Found[] = c.classes.flatMap((k) => (k.sheet ? [{ where: `${k.id} sheet`, src: k.sheet }] : []));
-  for (const { where, page } of pagesOf(c)) {
-    for (const b of blocksOf(page, 'java')) if (b.b === 'code') all.push({ where, src: b.src });
-    if (page.t === 'out') all.push({ where, src: page.src });
-    if (page.t === 'fill' || page.t === 'bug') all.push({ where, src: put(cut(page.src), []) });
+/** Programs in the small language: from notes, from tasks, from the reviewer. Some are only for some languages. */
+export function programs(c: Course): (Found & { langs: Real[] })[] {
+  const all = new Map<string, Found & { langs: Real[] }>();
+  const add = (where: string, src: string, lang: Real) => {
+    const old = all.get(where + src);
+    if (old) return void (old.langs.includes(lang) || old.langs.push(lang));
+    all.set(where + src, { where, src, langs: [lang] });
+  };
+  for (const lang of LANGS) {
+    for (const k of c.classes) if (k.sheet) add(`${k.id} sheet`, k.sheet, lang);
+    for (const { where, page } of pagesOf(c)) {
+      const q = forLang(page, lang);
+      for (const b of blocksOf(page, lang)) if (b.b === 'code') add(where, b.src, lang);
+      if (q.t === 'out') add(where, q.src, lang);
+      if (q.t === 'fill' || q.t === 'bug') add(where, put(cut(q.src), []), lang);
+    }
+    c.tests.forEach((t) => t.pool?.from.forEach((x, i) => typeof x !== 'function' && x.t === 'out' && add(`${t.id} ${i}`, x.src, lang)));
   }
-  return all;
+  return [...all.values()];
 }
-/** Real code with a promise about what it prints. */
+/** Real code with a promise about what it prints: in notes, and in tasks when the right words are filled in. */
 export function raws(c: Course): FoundRaw[] {
   const seen = new Set<string>();
-  return LANGS.flatMap((lang) =>
-    pagesOf(c).flatMap(({ where, page }) =>
-      blocksOf(page, lang).flatMap((b) => {
-        if (b.b !== 'raw' || b.out === undefined || b.paint !== (lang as Paint)) return [];
-        const id = lang + b.code;
-        if (seen.has(id)) return [];
-        seen.add(id);
-        return [{ where, lang, code: b.code, out: b.out, input: b.input }];
-      }),
-    ),
-  );
+  const all: FoundRaw[] = [];
+  const add = (where: string, paint: Paint, lang: Real, code: string, out?: string, input?: string) => {
+    if (out === undefined || (paint !== (lang as Paint) && !(paint === 'js' && lang === 'ts')) || seen.has(paint + code)) return;
+    seen.add(paint + code);
+    all.push({ where, lang: paint === 'js' ? 'js' : lang, code, out, input });
+  };
+  for (const lang of LANGS)
+    for (const { where, page } of [...pagesOf(c), ...c.classes.flatMap((k) => (k.quiz ?? []).flatMap((q, i) => (typeof q === 'function' ? [] : [{ where: `${k.id} quiz ${i + 1}`, page: q as Page }])))]) {
+      const q = forLang(page, lang);
+      for (const b of blocksOf(page, lang)) if (b.b === 'raw') add(where, b.paint, lang, b.code, b.out, b.input);
+      if (q.t === 'fillraw' && !q.db) add(where, q.paint, lang, put(cut(q.code), []).replaceAll('‖', '|'), q.out);
+    }
+  return all;
 }

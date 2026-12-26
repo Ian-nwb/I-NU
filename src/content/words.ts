@@ -39,9 +39,9 @@ export const LANG: Record<Real, Words> = {
 };
 export const ORDER: Real[] = ['java', 'py', 'ts', 'cs', 'go', 'php', 'rust'];
 
-/** Variables that stand in the running text. PHP wants a dollar sign in front of them. */
-export const VARS = new Set('a b c i n t w x y age best coins count fare Fare flood hasId passed price rain result row sc score score1 score40 student studentCount sum tumbler word'.split(' '));
-const dollars = (text: string): string => text.replace(/`([^`$]+)`/g, (_, code: string) => `\`${code.replace(/(?<![\w"'\\%.])[A-Za-z]\w*(?![\w(.])/g, (name) => (VARS.has(name) ? `$${name}` : name))}\``);
+/** Variables that stand in the running text. PHP wants a dollar sign in front of them. A `~` at the beginning of a piece of code says: these are no variables. */
+export const VARS = new Set('a b c i n r t w x y age best coins count fare Fare flood hasId passed price rain result row sc seats score score1 score40 student studentCount sum tumbler word'.split(' '));
+const dollars = (text: string): string => text.replace(/`([^`$\u2060~][^`$\u2060]*)`/g, (_, code: string) => `\`${code.replace(/(?<![\w"'\\%.])[A-Za-z]\w*(?![\w(.])/g, (name) => (VARS.has(name) ? `$${name}` : name))}\``);
 
 /** Puts the words of a language into a text. Unknown words in curly brackets stay as they are. */
 export function say(text: string, lang: Real): string {
@@ -55,7 +55,7 @@ export function say(text: string, lang: Real): string {
       // “{fns}” becomes “Methods” at the beginning of a sentence.
       return /^(fns?|arr)$/.test(k) && (at === 0 || /[.?!] $/.test(whole.slice(0, at))) ? word[0]!.toUpperCase() + word.slice(1) : word;
     });
-  return lang === 'php' ? dollars(t) : t;
+  return (lang === 'php' ? dollars(t) : t).replaceAll('`~', '`').replaceAll('\u2060', '');
 }
 /** For titles: always a capital in front. */
 export const head = (text: string, lang: Real): string => say(text, lang).replace(/^./u, (c) => c.toUpperCase());

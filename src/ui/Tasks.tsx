@@ -10,6 +10,7 @@ import { Rich } from './bits.tsx';
 import { Blocks, Preview } from './Blocks.tsx';
 import { Lines, Out, Program, Toks } from './Code.tsx';
 import { play } from './sound.ts';
+import { Result } from './Try.tsx';
 
 export type State = 'open' | 'right' | 'wrong' | 'shown';
 interface Props<T extends Task['t'], A extends Answer['k']> {
@@ -164,6 +165,7 @@ function FillRaw({ task, a, set, state, exam, seed }: Props<'fillraw', 'holes'>)
     <>
       <Holes h={h} picks={a.picks} set={(picks) => set({ k: 'holes', picks })} state={state} exam={exam} seed={seed} />
       {task.out && (state === 'right' || state === 'shown') && <Out live t={task.out} />}
+      {task.db && !exam && state !== 'open' && a.picks.every((p) => p !== null) && <Result live key={a.picks.join()} db={task.db} q={put(cut(task.code), a.picks as number[])} />}
       {task.web && !exam && state !== 'open' && a.picks.every((p) => p !== null) && <Preview {...pageOf(task, a.picks as number[])} />}
     </>
   );

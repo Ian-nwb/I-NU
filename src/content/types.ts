@@ -20,6 +20,10 @@ export type Block =
   | { b: 'boxes'; label: string; items: [name: string, value: string, type?: string][] }
   | { b: 'flow'; steps: [kind: 'start' | 'do' | 'ask' | 'io', text: string][] }
   | { b: 'row'; label: string; items: string[]; on?: number[] }
+  /** A question to a database, and what it answers. The database is one of those in db.ts. */
+  | { b: 'sql'; q: string; db: string }
+  /** A box to write in. It really runs: SQL, JavaScript or a web page. */
+  | { b: 'try'; kind: 'sql' | 'js' | 'html'; code: string; db?: string; task: string }
   /** A web page: the code, and next to it what the browser makes of it. */
   | { b: 'web'; html: string; css?: string; js?: string; h?: number; only?: boolean }
   /** Boxes and lines: networks, classes, tables, systems. Places are columns and rows, starting at 0. */
@@ -51,7 +55,7 @@ export type Task =
   /** Complete the code: [[right|wrong|wrong]] */
   | (Ask & { t: 'fill'; src: string })
   /** The same for code in one fixed language. `out` is what it does when it is right. */
-  | (Ask & { t: 'fillraw'; code: string; paint: Paint; file?: string; out?: string; /** Show the page that it makes. */ web?: { html?: string; css?: string; h?: number } })
+  | (Ask & { t: 'fillraw'; code: string; paint: Paint; file?: string; out?: string; /** Show the page that it makes. */ web?: { html?: string; css?: string; h?: number }; /** Ask this database. */ db?: string })
   /** Find the mistake: [[right|what stands there|another try]]. Exactly one hole. */
   | (Ask & { t: 'bug'; src: string })
   | (Ask & { t: 'order'; items: string[] })
@@ -139,7 +143,12 @@ export const value = (q: string, answer: string | number | (string | number)[], 
   return { t: 'value', q, answers, why, show: show.length ? show : undefined, num: answers.every((a) => /^-?\d+(\.\d+)?$/.test(a)) };
 };
 export const fill = (q: string, src: string, why: string): Task => ({ t: 'fill', q, src, why });
-export const fillraw = (q: string, paint: Paint, code: string, why: string, more: { file?: string; out?: string; web?: { html?: string; css?: string; h?: number } } = {}): Task => ({ t: 'fillraw', q, code, paint, why, ...more });
+export const fillraw = (q: string, paint: Paint, code: string, why: string, more: { file?: string; out?: string; web?: { html?: string; css?: string; h?: number }; db?: string } = {}): Task => ({ t: 'fillraw', q, code, paint, why, ...more });
+/** Complete a question to a database, and see the answer. */
+export const fillsql = (q: string, db: string, code: string, why: string): Task => ({ t: 'fillraw', q, code, paint: 'sql', why, db });
+export const sql = (db: string, q: string): Block => ({ b: 'sql', q, db });
+export const tryit = (kind: 'js' | 'html', task: string, code: string): Block => ({ b: 'try', kind, code, task });
+export const trysql = (db: string, task: string, code: string): Block => ({ b: 'try', kind: 'sql', code, db, task });
 /** Complete a web page, and see it. The code is HTML or CSS; the other half comes in `web`. */
 export const fillweb = (q: string, paint: 'html' | 'css' | 'js', code: string, why: string, web: { html?: string; css?: string; h?: number } = {}): Task => ({ t: 'fillraw', q, code, paint, why, web });
 export const web = (html: string, css?: string, more: { js?: string; h?: number } = {}): Block => ({ b: 'web', html, css, ...more });
@@ -179,10 +188,24 @@ export const lab = (title: string, about: string, ...pages: Page[]): LabPart => 
 export const project = (title: string, about: string, ...pages: Page[]): LabPart => ({ part: 'project', title, about, pages });
 
 /**
+ * In PHP the names of variables get a dollar sign, also in the running text. Commands, tables and tags are not variables.
+ * So in subjects with a language of their own, everything between backticks gets an invisible mark that says: leave this alone.
+ */
+export const LEAVE = '\u2060';
+function fixed<T>(x: T): T {
+  if (typeof x === 'string') return x.replace(/`([^`]+)`/g, `\`${LEAVE}$1\``) as T;
+  if (Array.isArray(x)) return x.map(fixed) as T;
+  if (typeof x === 'function') return ((...a: unknown[]) => fixed((x as (...a: unknown[]) => unknown)(...a))) as T;
+  if (!x || typeof x !== 'object') return x;
+  return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['code', 'src', 'html', 'css', 'js'].includes(k) || (k === 'q' && 'db' in x && 'b' in x) ? v : fixed(v)])) as T;
+}
+
+/**
  * Makes a whole term out of classes and labs. Quizzes and exams are set by themselves:
  * a quiz after the first third, the midterm in the middle, a second quiz, and the final at the end.
  */
-export function subject(id: string, prof: Prof, parts: (ClassPart | LabPart)[]): Course {
+export function subject(id: string, prof: Prof, written: (ClassPart | LabPart)[], { own = false }: { /** The code in it follows the language of the student. */ own?: boolean } = {}): Course {
+  const parts = own ? written : fixed(written);
   const classes: Class[] = [];
   const tests: Test[] = [];
   const plan: Item[] = [];

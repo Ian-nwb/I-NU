@@ -16,8 +16,7 @@ const langs = process.argv[2] && process.argv[2] !== 'all' ? (process.argv[2].sp
 const only = process.argv[3]?.split(',');
 await load();
 const courses = [...COURSES.values()].filter((c) => !only || only.includes(c.id));
-const list = courses.flatMap((c) => programs(c)).map((p) => ({ name: p.where, src: p.src }));
-courses.flatMap((c) => c.tests).forEach((t) => t.pool?.from.forEach((x, i) => typeof x !== 'function' && x.t === 'out' && list.push({ name: `${t.id} ${i}`, src: x.src })));
+const list: { name: string; src: string; langs?: Real[] }[] = courses.flatMap((c) => programs(c)).map((p) => ({ name: p.where, src: p.src, langs: p.langs }));
 if (!only || only.includes('fop'))
   MAKERS.forEach((m, i) => {
   for (let s = 0; s < 4; s++) {
@@ -32,28 +31,52 @@ const dir = mkdtempSync(join(tmpdir(), 'uni-raw-'));
 const env = { ...process.env, JAVA_TOOL_OPTIONS: '', _JAVA_OPTIONS: '', DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' };
 const dotnet = process.env.DOTNET ?? 'dotnet';
 const pad = (s: string) => s.split('\n').map((l) => `    ${l}`).join('\n');
+const USES: Record<string, string> = { strconv: 'strconv', errors: 'errors', os: 'os', strings: 'strings', time: 'time', sort: 'sort', slices: 'slices', maps: 'maps', math: 'math', bufio: 'bufio', regexp: 'regexp', json: 'encoding/json', rand: 'math/rand', sync: 'sync', http: 'net/http', bytes: 'bytes', filepath: 'path/filepath', cmp: 'cmp' };
+/** In Go and Java, functions and types stand outside, everything else inside of main. */
+function apart(code: string, outside: RegExp): [string, string] {
+  const [out, main]: string[][] = [[], []];
+  let to: string[] | null = null;
+  for (const l of code.split('\n')) {
+    if (!to && outside.test(l)) to = out;
+    (to ?? main).push(l);
+    if (to && (/^[)}]/.test(l) || (!/[({]$/.test(l) && to.at(-1) === l && outside.test(l)))) to = null;
+  }
+  return [out.join('\n'), main.join('\n')];
+}
 function whole({ lang, code }: FoundRaw): string {
-  if (lang === 'java' && !code.includes('class Main')) return `public class Main {\n    public static void main(String[] args) {\n        java.util.Scanner in = new java.util.Scanner(System.in);\n${pad(pad(code))}\n    }\n}\n`;
-  if (lang === 'go' && !code.includes('package main')) return `package main\n\nimport "fmt"\n\nfunc main() {\n${pad(code)}\n}\n`;
+  if (lang === 'java') {
+    const imports = (code.match(/^import .*;$/gm) ?? []).join('\n');
+    const rest = code.replace(/^import .*;\n?/gm, '');
+    const all = 'import java.io.*;\nimport java.nio.file.*;\nimport java.time.*;\nimport java.time.format.*;\nimport java.time.temporal.*;\nimport java.util.*;\nimport java.util.function.*;\nimport java.util.stream.*;\n';
+    if (/\bclass Main\b/.test(rest)) return `${all}${imports}\n${rest}\n`;
+    const [out, main] = apart(rest, /^(@FunctionalInterface|(public |abstract |final |sealed )*(static .*\) (throws \w+ )?\{|class |interface |record |enum ))/);
+    return `${all}${imports}\npublic class Main {\n${out.replace(/^(?=(abstract |final |sealed )*(class|record|enum|interface) )/gm, 'static ')}\n    public static void main(String[] args) throws Exception {\n${/\bin\.next/.test(main) && !/Scanner in\b/.test(main) ? '        Scanner in = new Scanner(System.in);\n' : ''}${pad(pad(main))}\n    }\n}\n`;
+  }
+  if (lang === 'go' && !code.includes('package main')) {
+    const imports = ['fmt', ...Object.keys(USES).filter((u) => new RegExp(`(?<![\\w.])${u}\\.`).test(code)).map((u) => USES[u])];
+    const [out, main] = apart(code, /^(func|type|var \(|const \() ?/);
+    const head = `package main\n\nimport (\n${imports.map((i) => `    "${i}"`).join('\n')}\n)\nvar _ = fmt.Sprint\n`;
+    return out.includes('func main()') ? `${head}\n${out}\n${main}\n` : `${head}\n${out}\n\nfunc main() {\n${pad(main)}\n}\n`;
+  }
   if (lang === 'php' && !code.includes('<?php')) return `<?php\n${code}\n`;
   if (lang === 'rust' && !code.includes('fn main')) return `fn main() {\n${pad(code)}\n}\n`;
   return `${code}\n`;
 }
 const count: Record<string, number> = {};
 for (const [i, r] of courses.flatMap((c) => raws(c)).entries()) {
-  if (!langs.includes(r.lang)) continue;
+  if (!langs.includes(r.lang === 'js' ? 'ts' : r.lang)) continue;
   const at = join(dir, `${r.lang}${i}`);
   mkdirSync(at);
-  const file = { java: 'Main.java', ts: 'main.ts', py: 'main.py', go: 'main.go', cs: 'Program.cs', php: 'main.php', rust: 'main.rs' }[r.lang];
+  const file = { java: 'Main.java', ts: 'main.ts', js: 'main.js', py: 'main.py', go: 'main.go', cs: 'Program.cs', php: 'main.php', rust: 'main.rs' }[r.lang];
   writeFileSync(join(at, file), whole(r));
   const run = (cmd: string, args: string[]) => execFileSync(cmd, args, { cwd: at, env, input: r.input ?? '', encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   try {
     let got = '';
     if (r.lang === 'java') got = run('java', [file]);
-    if (r.lang === 'ts') {
+    if (r.lang === 'ts' || r.lang === 'js') {
       writeFileSync(join(at, 'package.json'), '{"type":"module"}');
-      if (r.code.includes('readline')) continue;
-      got = run(process.execPath, ['--no-warnings', file]);
+      if (r.code.includes('node:readline/promises')) continue;
+      got = run(process.execPath, ['--no-warnings', '--experimental-transform-types', file]);
     }
     if (r.lang === 'py') got = run('python3', [file]);
     if (r.lang === 'go') got = run('go', ['run', file]);

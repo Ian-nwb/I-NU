@@ -17,9 +17,9 @@ const has = (cmd: string, arg = '--version') => !spawnSync(cmd, [arg], { stdio: 
 const pad = (s: string, by: string) => s.split('\n').map((l) => (l ? by + l : l)).join('\n');
 
 /** Every source is a program in the small language. Gives back a list of problems. */
-export function compare(sources: { name: string; src: string }[], langs: Real[] = REAL, dir = '/tmp/uni-code'): string[] {
+export function compare(sources: { name: string; src: string; langs?: Real[] }[], langs: Real[] = REAL, dir = '/tmp/uni-code'): string[] {
   const bad: string[] = [];
-  const progs = sources.map((s) => ({ ...s, prog: program(s.src) }));
+  const every = sources.map((s) => ({ ...s, prog: program(s.src) }));
   rmSync(dir, { recursive: true, force: true });
   for (const lang of langs) {
     const tool = { java: 'javac', ts: process.execPath, py: 'python3', go: 'go', cs: dotnet, php: 'php', rust: 'rustc' }[lang];
@@ -27,6 +27,8 @@ export function compare(sources: { name: string; src: string }[], langs: Real[] 
       console.log(`skip  ${lang}: ${tool} is not installed`);
       continue;
     }
+    const progs = every.filter((p) => !p.langs || p.langs.includes(lang));
+    if (!progs.length) continue;
     const at = join(dir, lang);
     mkdirSync(at, { recursive: true });
     const want = progs.map((p) => output(p.prog, lang).out);

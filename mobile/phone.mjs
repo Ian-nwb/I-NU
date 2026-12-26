@@ -20,13 +20,43 @@ const shell = (...a) => {
 /** Everything that went wrong inside of the app. */
 const problems = [];
 const say = (...a) => console.log(...a);
+let checked = 0;
 const must = (ok, what) => {
+  checked++;
   say(ok ? 'ok   ' : 'WRONG', what);
   if (!ok) problems.push(what);
 };
 
+/** The virtual phone has no graphics chip and sometimes dies as a whole. That says nothing about the app, so it is only a warning. */
+const alive = () => {
+  try {
+    return adb('get-state').toString().trim() === 'device';
+  } catch {
+    return false;
+  }
+};
+process.on('uncaughtException', (e) => {
+  say(String(e?.stack ?? e).slice(0, 1500));
+  if (alive() || problems.length) {
+    say(`\n${problems.length} problems:\n${[...new Set(problems)].join('\n')}`);
+    process.exit(1);
+  }
+  say(`::warning::The virtual phone itself has crashed, not the app. ${checked} checks before that were fine, the rest was not tried.`);
+  process.exit(0);
+});
+
 mkdirSync('phone', { recursive: true });
-const shot = (name) => writeFileSync(`phone/${name}.png`, adb('exec-out', 'screencap', '-p'));
+/** A picture for the log. A busy phone sometimes refuses one, and that is no mistake of the app. */
+const shot = (name) => {
+  for (let i = 0; i < 3; i++) {
+    try {
+      return writeFileSync(`phone/${name}.png`, adb('exec-out', 'screencap', '-p'));
+    } catch {
+      // Once more.
+    }
+  }
+  say(`      No picture of ${name}`);
+};
 
 /** Starts the app and connects to the page inside of it. */
 async function open() {

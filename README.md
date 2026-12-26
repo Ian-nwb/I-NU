@@ -23,9 +23,13 @@ An app for Android that also runs in the browser. It works completely offline an
 
 ### Open now
 
-**Fundamentals of Programming**: 12 classes, 4 labs, 3 quizzes, a midterm, a project and a final exam.
+| Subject | What is in it |
+| --- | --- |
+| **Fundamentals of Programming** | 12 classes, 4 labs, 3 quizzes, a midterm, a project and a final exam, in seven languages |
+| **Introduction to Computing** | 11 classes, 2 labs, 2 quizzes, a midterm and a final exam |
+| **Hardware, Software and Peripheral Installation** | 11 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
 
-The other 31 subjects are on the campus already, with syllabus and professor, and open one after the other. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
+The other 29 subjects are on the campus already, with syllabus and professor, and open one after the other. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
 
 ## Install it
 

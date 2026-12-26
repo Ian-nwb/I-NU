@@ -1003,13 +1003,15 @@ code {
 .tor table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 0.98rem;
+  font-size: 0.95rem;
+  line-height: 1.4;
 }
 .table th,
 .table td {
   text-align: left;
   vertical-align: top;
-  padding: 0.45rem 0.7rem 0.45rem 0;
+  padding: 0.45rem 0.6rem 0.45rem 0;
+  hyphens: auto;
   border-bottom: 1px solid var(--line);
 }
 .table th {
@@ -1161,6 +1163,105 @@ code {
   height: 1.6rem;
 }
 
+/* What a database answers. */
+.answered .code {
+  border-radius: 8px 8px 0 0;
+}
+.result {
+  overflow-x: auto;
+  background: var(--board-3);
+  color: var(--chalk);
+  padding: 0.6rem 0.85rem 0.55rem;
+  font: 480 0.86rem/1.45 var(--mono);
+}
+.answered .result {
+  border-radius: 0 0 8px 8px;
+}
+.task > .result,
+.try .result,
+.try .out {
+  border-radius: 8px;
+}
+.result table {
+  border-collapse: collapse;
+}
+.result :is(th, td) {
+  padding: 0.22rem 1.1rem 0.22rem 0;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+  border-bottom: 1px solid #ffffff1c;
+}
+.result th {
+  color: var(--gold);
+  font-weight: 650;
+  border-bottom: 1.5px solid #ffffff55;
+}
+.result .num {
+  text-align: right;
+}
+.result .null {
+  color: var(--chalk-2);
+  font-style: italic;
+}
+.result > span {
+  display: block;
+  padding-top: 0.4rem;
+  font: 500 0.8rem/1.3 var(--text);
+  color: var(--chalk-2);
+}
+.result.bad {
+  background: #4b1220;
+  white-space: pre-wrap;
+}
+.result.live tbody tr {
+  animation: word 0.2s both;
+}
+.result.live tbody tr:nth-child(2) {
+  animation-delay: 0.07s;
+}
+.result.live tbody tr:nth-child(3) {
+  animation-delay: 0.14s;
+}
+.result.live tbody tr:nth-child(n + 4) {
+  animation-delay: 0.21s;
+}
+.try {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  border-radius: 8px;
+  border: 2px dashed var(--gold-2);
+  background: color-mix(in srgb, var(--gold) 12%, var(--paper));
+}
+.try figcaption b {
+  display: block;
+  font: 700 1.15rem/1.2 var(--hand);
+}
+.try textarea {
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  border: 0;
+  border-radius: 8px;
+  resize: vertical;
+  background: var(--board);
+  color: var(--chalk);
+  font: 480 0.9rem/1.5 var(--mono);
+  user-select: text;
+}
+.try .row2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.try .again {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  color: var(--link);
+  font-weight: 650;
+}
 .browser {
   border-radius: 8px;
   overflow: hidden;
@@ -1202,7 +1303,7 @@ code {
 .graph > div {
   position: relative;
   display: grid;
-  gap: 2rem 0.5rem;
+  gap: 2.3rem 0.5rem;
   align-items: center;
   padding: 0.3rem 0;
 }
@@ -1242,28 +1343,28 @@ code {
   text-align: left;
   font-weight: 450;
 }
-.graph .blue {
+.graph .k-blue {
   background: var(--blue);
   color: #fff;
   border-color: var(--blue);
 }
-.graph .red {
+.graph .k-red {
   background: var(--maroon);
   color: #fff;
   border-color: var(--maroon);
 }
-.graph .gold {
+.graph .k-gold {
   background: var(--gold);
   color: var(--gold-ink);
   border-color: var(--gold-2);
 }
-.graph :is(.blue, .red, .gold) code {
+.graph :is(.k-blue, .k-red, .k-gold) code {
   background: #ffffff2b;
 }
-.graph .round {
+.graph .k-round {
   border-radius: 99px;
 }
-.graph .db {
+.graph .k-db {
   border-radius: 50% 50% 50% 50% / 14px 14px 14px 14px;
   background: var(--paper-2);
 }
@@ -1720,6 +1821,7 @@ code {
 .match span {
   min-width: 0;
   overflow-wrap: anywhere;
+  hyphens: auto;
 }
 .match > div {
   display: grid;
@@ -1729,20 +1831,20 @@ code {
 .match button {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.4rem;
   min-height: 3.4rem;
-  padding: 0.45rem 0.55rem;
+  padding: 0.45rem 0.5rem;
   border-radius: 8px;
   background: var(--paper);
   color: var(--ink);
   box-shadow: inset 0 0 0 1.5px var(--line);
   line-height: 1.25;
-  font-size: 0.97rem;
+  font-size: 0.94rem;
 }
 .match b {
   flex: none;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.4rem;
+  height: 1.4rem;
   display: grid;
   place-items: center;
   border-radius: 50%;

@@ -4,6 +4,7 @@ import { say } from '../content/words.ts';
 import { useSave } from '../state/save.ts';
 import { Inu, Rich } from './bits.tsx';
 import { Program, Raw } from './Code.tsx';
+import { Result, Try } from './Try.tsx';
 
 const SHAPE = { start: 'Start or end', io: 'Input or output', do: 'A step', ask: 'A question' } as const;
 
@@ -82,7 +83,7 @@ function Graph({ nodes, edges, cap }: { nodes: Dot[]; edges: Edge[]; cap?: strin
           ))}
         </svg>
         {nodes.map(([id, text, x, y, kind = 'plain']) => (
-          <div key={id} data-id={id} className={kind} style={{ gridColumn: `${Math.round(x * 2) + 1} / span 2`, gridRow: rows.indexOf(y) + 1 }}>
+          <div key={id} data-id={id} className={`k-${kind}`} style={{ gridColumn: `${Math.round(x * 2) + 1} / span 2`, gridRow: rows.indexOf(y) + 1 }}>
             {text.split('---').map((part, i) => (
               <span key={i}>
                 <Rich t={part} />
@@ -201,6 +202,15 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
                 </div>
               </figure>
             );
+          case 'sql':
+            return (
+              <div key={i} className="answered">
+                <Raw code={b.q} paint="sql" file="SQL" />
+                <Result db={b.db} q={b.q} />
+              </div>
+            );
+          case 'try':
+            return <Try key={i} kind={b.kind} code={b.code} db={b.db} task={b.task} />;
           case 'web':
             return (
               <div key={i} className="stack">

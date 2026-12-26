@@ -80,6 +80,8 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
   let chars = new Set<string>();
   /** Rust: names that already are only a look at something. */
   let refs = new Set<string>();
+  /** Rust: arrays of texts in quotes. What comes out of them is a look already. */
+  const quoted = new Set<string>();
   const out = (toks: Tok[], stmt?: number) => lines.push({ ind, toks, stmt });
   const semi = lang === 'plain' || lang === 'py' || lang === 'go' ? [] : [p(';')];
 
@@ -848,6 +850,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
           if (lang === 'go') v = [typ(ty(s.hint)), p('{'), ...items, p('}')];
           if (lang === 'cs') v = [p('{ '), ...items, p(' }')];
           if (lang === 'rust') v = [p('['), ...items, p(']')];
+          if (lang === 'rust' && of.k === 'str' && s.v.args.every((x) => x.e === 'str') && s.to.e === 'var') quoted.add(s.to.n);
         }
         if (lang === 'go' && s.v.e === 'fn' && s.v.f === 'num') return void out([...ex(s.to), p(', '), va('_'), op(s.decl ? ' := ' : ' = '), ...v], s.id);
         if (lang === 'rust' && s.v.e === 'field' && s.v.ty?.k === 'str') v = owned(s.v, v);
@@ -1191,7 +1194,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         return void out([kw('foreach '), p('('), ...(text ? [fnc('str_split'), ...paren(of)] : k === 'map' || k === 'set' ? [fnc('array_keys'), ...paren(of)] : of), kw(' as '), v, p(') {')], s.id);
       case 'rust': {
         const plainEl = el.k === 'int' || el.k === 'bool' || el.k === 'char';
-        const own = k === 'map' || (s.of.e === 'var' && refs.has(s.of.n) && !chars.has(s.of.n));
+        const own = k === 'map' || (s.of.e === 'var' && ((refs.has(s.of.n) && !chars.has(s.of.n)) || (k === 'arr' && quoted.has(s.of.n))));
         if (!plainEl) refs.add(s.v);
         if (text && !(s.of.e === 'var' && chars.has(s.of.n))) return void out([kw('for '), v, kw(' in '), ...of, p('.'), fnc('chars'), p('() {')], s.id);
         return void out([kw('for '), ...(plainEl ? [op('&')] : []), v, kw(' in '), ...(own ? [] : [op('&')]), ...of, ...(k === 'map' ? [p('.'), fnc('keys'), p('()')] : []), p(' {')], s.id);

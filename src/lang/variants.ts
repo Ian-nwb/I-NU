@@ -13,16 +13,42 @@ export interface Cut {
   text: string[];
   holes: string[][];
 }
+const level = (s: string): boolean => {
+  let n = 0;
+  for (const c of s) if ((n += c === '[' ? 1 : c === ']' ? -1 : 0) < 0) return false;
+  return n === 0;
+};
+/** Where the next hole is. Tables look similar, [[1, 2], [3, 4]], but they have no choices in them. */
+function next(line: string, from: number): [start: number, end: number, options: string[]] | null {
+  for (let at = line.indexOf('[[', from); at >= 0; at = line.indexOf('[[', at + 1)) {
+    let first: [number, number, string[]] | null = null;
+    for (let end = line.indexOf(']]', at + 2); end >= 0; end = line.indexOf(']]', end + 1)) {
+      const options = line.slice(at + 2, end).split('|');
+      if (options.length < 2) continue;
+      if (options.every(level)) return [at, end + 2, options];
+      first ??= [at, end + 2, options];
+    }
+    // Brackets inside of a text do not have to be in balance.
+    if (first && line[at + 2] !== '[') return first;
+  }
+  return null;
+}
 export function cut(src: string): Cut {
   const text: string[] = [];
   const holes: string[][] = [];
-  let at = 0;
-  for (const m of src.matchAll(/\[\[(.*?)\]\]/g)) {
-    text.push(src.slice(at, m.index));
-    holes.push(m[1]!.split('|').map((x) => x.replace(/\u2016/g, '|')));
-    at = m.index + m[0].length;
-  }
-  text.push(src.slice(at));
+  let before = '';
+  src.split('\n').forEach((line, i) => {
+    if (i) before += '\n';
+    let at = 0;
+    for (let h = next(line, 0); h; h = next(line, at)) {
+      text.push(before + line.slice(at, h[0]));
+      before = '';
+      holes.push(h[2].map((x) => x.replace(/\u2016/g, '|')));
+      at = h[1];
+    }
+    before += line.slice(at);
+  });
+  text.push(before);
   return { text, holes };
 }
 /** Fills the holes with one choice each. */
