@@ -28,7 +28,7 @@ const bad = compare(list, langs);
 
 /* Code that stands in the notes the way it is, with the output next to it. */
 const dir = mkdtempSync(join(tmpdir(), 'uni-raw-'));
-const env = { ...process.env, JAVA_TOOL_OPTIONS: '', _JAVA_OPTIONS: '', DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' };
+const env = { ...process.env, JAVA_TOOL_OPTIONS: '', _JAVA_OPTIONS: '', DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1', DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: '1' };
 const dotnet = process.env.DOTNET ?? 'dotnet';
 const pad = (s: string) => s.split('\n').map((l) => `    ${l}`).join('\n');
 const USES: Record<string, string> = { strconv: 'strconv', errors: 'errors', os: 'os', strings: 'strings', time: 'time', sort: 'sort', slices: 'slices', maps: 'maps', math: 'math', bufio: 'bufio', regexp: 'regexp', json: 'encoding/json', rand: 'math/rand', sync: 'sync', http: 'net/http', bytes: 'bytes', filepath: 'path/filepath', cmp: 'cmp' };
@@ -83,7 +83,7 @@ for (const [i, r] of courses.flatMap((c) => raws(c)).entries()) {
     if (r.lang === 'php') got = run('php', [file]);
     if (r.lang === 'rust') (run('rustc', ['-A', 'warnings', '--edition', '2024', '-o', 'x', file]), (got = run(join(at, 'x'), [])));
     if (r.lang === 'cs') {
-      writeFileSync(join(at, 'cs.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><InvariantGlobalization>true</InvariantGlobalization><RestoreSources>$(MSBuildProjectDirectory)</RestoreSources></PropertyGroup></Project>');
+      writeFileSync(join(at, 'cs.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><InvariantGlobalization>true</InvariantGlobalization><NuGetAudit>false</NuGetAudit><RestoreSources>$(MSBuildProjectDirectory)</RestoreSources></PropertyGroup></Project>');
       run(dotnet, ['build', '-v', 'q', '-o', 'out']);
       got = run(dotnet, ['out/cs.dll']);
     }

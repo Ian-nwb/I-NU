@@ -7,6 +7,7 @@ const FILES: Record<string, () => Promise<Course>> = {
   fop: () => import('./fop/index.ts').then((m) => m.FOP),
   itc: () => import('./itc.ts').then((m) => m.default),
   hsp: () => import('./hsp.ts').then((m) => m.default),
+  ipr: () => import('./ipr.ts').then((m) => m.default),
 };
 /** Which subjects can be opened. */
 export const OPEN = new Set(Object.keys(FILES));

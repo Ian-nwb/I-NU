@@ -853,7 +853,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
           if (lang === 'rust' && of.k === 'str' && s.v.args.every((x) => x.e === 'str') && s.to.e === 'var') quoted.add(s.to.n);
         }
         if (lang === 'go' && s.v.e === 'fn' && s.v.f === 'num') return void out([...ex(s.to), p(', '), va('_'), op(s.decl ? ' := ' : ' = '), ...v], s.id);
-        if (lang === 'rust' && s.v.e === 'field' && s.v.ty?.k === 'str') v = owned(s.v, v);
+        if (lang === 'rust' && (s.v.e === 'field' || (s.v.e === 'idx' && !(s.v.a.e === 'var' && (quoted.has(s.v.a.n) || chars.has(s.v.a.n))))) && s.v.ty?.k === 'str') v = owned(s.v, v);
         else if (lang === 'rust' && s.to.e === 'field' && s.op === '=') v = boxed(s.v, s.to.ty, owned(s.v, v));
         else if (lang === 'rust' && s.v.e === 'var' && s.v.ty?.k === 'str') v = [...v, p('.'), fnc('to_string'), p('()')];
         // Go and TypeScript have to be told when a list may hold different things.
@@ -890,9 +890,17 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         if (lang === 'ts' || lang === 'php') return void out([p('['), ...a, p(', '), ...b, p(']'), op(' = '), p('['), ...b, p(', '), ...a, p('];')], s.id);
         if (lang === 'cs') return void out([p('('), ...a, p(', '), ...b, p(')'), op(' = '), p('('), ...b, p(', '), ...a, p(');')], s.id);
         if (lang === 'rust' && s.a.e === 'idx' && s.b.e === 'idx') return void out([...ex(s.a.a), p('.'), fnc('swap'), ...paren(join([ix(s.a.i), ix(s.b.i)])), p(';')], s.id);
-        out([typ('int'), p(' '), va('temp'), op(' = '), ...a, p(';')], s.id);
+        // Two swaps next to each other need two names.
+        let level = ind;
+        let n = 1;
+        for (let i = lines.length - 1; i >= 0 && level > 0; i--) {
+          level = Math.min(level, lines[i]!.ind);
+          if (lines[i]!.ind === level && lines[i]!.toks[1]?.s === ' ' && /^temp\d*$/.test(lines[i]!.toks[2]?.s ?? '')) n++;
+        }
+        const temp = va(n > 1 ? `temp${n}` : 'temp');
+        out([typ(ty(s.a.ty ?? ({ k: 'int' } as Ty))), p(' '), temp, op(' = '), ...a, p(';')], s.id);
         out([...a, op(' = '), ...b, p(';')], s.id);
-        out([...b, op(' = '), va('temp'), p(';')], s.id);
+        out([...b, op(' = '), temp, p(';')], s.id);
         return;
       }
       case 'do': {

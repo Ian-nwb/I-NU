@@ -13,7 +13,7 @@ export type Real = Exclude<LangId, 'plain'>;
 export const REAL: Real[] = ['java', 'ts', 'py', 'go', 'cs', 'php', 'rust'];
 const MARK = '=====';
 const dotnet = process.env.DOTNET ?? 'dotnet';
-const has = (cmd: string, arg = '--version') => !spawnSync(cmd, [arg], { stdio: 'ignore', env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' } }).error;
+const has = (cmd: string, arg = '--version') => !spawnSync(cmd, [arg], { stdio: 'ignore', env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1', DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: '1' } }).error;
 const pad = (s: string, by: string) => s.split('\n').map((l) => (l ? by + l : l)).join('\n');
 
 /** Every source is a program in the small language. Gives back a list of problems. */
@@ -34,7 +34,7 @@ export function compare(sources: { name: string; src: string; langs?: Real[] }[]
     const want = progs.map((p) => output(p.prog, lang).out);
     const code = progs.map((p) => text(print(p.prog, lang, undefined, { whole: true })));
     let got: string[] = [];
-    const run = (cmd: string, args: string[], cwd = at) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, env: { ...process.env, JAVA_TOOL_OPTIONS: '', _JAVA_OPTIONS: '', DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' } });
+    const run = (cmd: string, args: string[], cwd = at) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, env: { ...process.env, JAVA_TOOL_OPTIONS: '', _JAVA_OPTIONS: '', DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1', DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: '1' } });
     const cut = (s: string) => s.split(`${MARK}\n`).slice(0, -1);
     try {
       if (lang === 'java') {
@@ -59,7 +59,7 @@ export function compare(sources: { name: string; src: string; langs?: Real[] }[]
           writeFileSync(join(at, `S${i}.cs`), `namespace S${i};\nstatic class P {\n${pad(part.fns.join('\n'), '    ')}\n    public static void Main_() {\n${pad(part.main.join('\n').trim(), '        ')}\n    }\n}\n${part.classes.join('\n')}\n`);
         });
         writeFileSync(join(at, 'Program.cs'), code.map((_, i) => `S${i}.P.Main_(); Console.WriteLine("${MARK}");`).join('\n'));
-        writeFileSync(join(at, 'cs.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><InvariantGlobalization>true</InvariantGlobalization><RestoreSources>$(MSBuildProjectDirectory)</RestoreSources><NoWarn>$(NoWarn);CS0162;CS0219;CS0168;CS8618</NoWarn></PropertyGroup></Project>');
+        writeFileSync(join(at, 'cs.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><InvariantGlobalization>true</InvariantGlobalization><NuGetAudit>false</NuGetAudit><RestoreSources>$(MSBuildProjectDirectory)</RestoreSources><NoWarn>$(NoWarn);CS0162;CS0219;CS0168;CS8618</NoWarn></PropertyGroup></Project>');
         run(dotnet, ['build', '-v', 'q', '-o', 'out']);
         got = cut(run(dotnet, ['out/cs.dll']));
       } else if (lang === 'go') {
