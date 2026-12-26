@@ -1,6 +1,7 @@
-import type { BinOp, Expr, Fn, Program, Stmt, Ty } from './ast.ts';
-import { eachExpr, eachStmt, exprsOf } from './ast.ts';
-import { check, usesNodes, type Info } from './check.ts';
+import type { BinOp, Cls as Class, Expr, Fn, Program, Stmt, Ty } from './ast.ts';
+import { eachExpr, eachStmt, exprsOf, lineOf } from './ast.ts';
+import { check, fieldOf, key, usesNodes, wayOf, type Info } from './check.ts';
+import { CodeError } from './parse.ts';
 
 export type LangId = 'plain' | 'ts' | 'py' | 'go' | 'java' | 'cs' | 'php' | 'rust';
 export const LANGS: { id: LangId; name: string }[] = [
@@ -85,9 +86,50 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
   const vname = (n: string) => (lang === 'php' ? `$${n}` : lang === 'py' || lang === 'rust' ? snake(n) : n);
   const fname = (n: string) => (lang === 'py' || lang === 'rust' ? snake(n) : lang === 'cs' ? pascal(n) : n);
   const field = (f: string) => (lang === 'go' || lang === 'cs' ? pascal(f) : f);
+  const classes = new Map((prog.classes ?? []).map((c) => [c.name, c]));
+  const faces = new Set((prog.classes ?? []).filter((c) => c.face).map((c) => c.name));
+  const isFace = (x: Ty | undefined): boolean => x?.k === 'obj' && faces.has(x.n);
+  /** Interfaces in C# start with an I. */
+  const cname = (n: string) => (lang === 'cs' && faces.has(n) ? `I${n}` : n);
+  /** Fields of a class. The private ones look different in some languages. */
+  const fieldIn = (cls: string, f: string): string => {
+    const own = fieldOf(prog, cls, f)?.hidden;
+    if (lang === 'go') return own ? f : pascal(f);
+    if (lang === 'cs') return own ? f : pascal(f);
+    if (lang === 'py') return own ? `_${snake(f)}` : snake(f);
+    return lang === 'rust' ? snake(f) : f;
+  };
+  const wayName = (cls: string, f: string): string => {
+    const own = wayOf(prog, cls, f)?.hidden;
+    if (lang === 'go') return own ? f : pascal(f);
+    if (lang === 'py') return own ? `_${snake(f)}` : snake(f);
+    return fname(f);
+  };
+  /** Go calls the object by the first letter of its class. */
+  const me = (f: Fn): string => {
+    const c = f.of![0]!.toLowerCase();
+    const taken = new Set(f.params.map((x) => x.n));
+    eachStmt(f.body, (s) => (s.s === 'assign' && s.to.e === 'var' && taken.add(s.to.n), (s.s === 'each' || s.s === 'range') && taken.add(s.v)));
+    return taken.has(c) ? f.of!.slice(0, 2).toLowerCase() : c;
+  };
+  const self = (id?: number): Tok => (lang === 'php' ? va('$this', id) : lang === 'py' || lang === 'rust' ? kw('self', id) : lang === 'go' ? va(me(cur), id) : kw('this', id));
+  /** Rust and Go have no inheritance. What a class would inherit lies inside of it, in a field with the name of the other one. */
+  const inside = (cls: string, has: (c: Class) => boolean): Tok[] => {
+    const way: Tok[] = [];
+    for (const c of lineOf(prog, cls)) {
+      if (has(c)) return way;
+      if (c.base) way.push(p('.'), va(snake(c.base).replace(/^_/, '')));
+    }
+    return way;
+  };
 
   const box = (x: Ty): string => ({ int: 'Integer', dbl: 'Double', bool: 'Boolean', char: 'Character', str: 'String' })[x.k as string] ?? ty(x);
   const ty = (x: Ty): string => {
+    if (x.k === 'obj') {
+      if (lang === 'go') return faces.has(x.n) ? x.n : `*${x.n}`;
+      if (lang === 'rust') return faces.has(x.n) ? `Box<dyn ${x.n}>` : x.n;
+      return cname(x.n);
+    }
     switch (lang) {
       case 'plain':
         return x.k === 'arr' || x.k === 'list' ? `list of ${ty(x.of)}` : 'key' in x ? `map of ${ty(x.key)} to ${ty(x.of)}` : 'of' in x ? `${x.k} of ${ty(x.of)}` : ({ str: 'text', char: 'letter', int: 'number', dbl: 'decimal', bool: 'yes/no', node: 'node', tree: 'node', void: '', any: '' } as Record<string, string>)[x.k]!;
@@ -145,6 +187,11 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
     return [...(simple ? ex(e) : paren(ex(e))), op(' as '), typ('usize')];
   };
   const isLen = (e: Expr) => e.e === 'len';
+  /** Rust: a key is only looked at. A text in quotes, and everything that is a look already, needs no sign for that. */
+  const byRef = (x: Expr): Tok[] => {
+    const look = x.ty?.k === 'str' && (x.e === 'str' || (x.e === 'var' && (refs.has(x.n) || cur.params.some((y) => y.n === x.n))));
+    return look ? ex(x) : [op('&'), ...ex(x, 12)];
+  };
 
   const ex = (e: Expr, min = 0): Tok[] => {
     switch (e.e) {
@@ -174,6 +221,11 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
       case 'nil':
         return nil(e.id);
       case 'var':
+        if (e.ty?.k === 'err') {
+          if (lang === 'java' || lang === 'php') return [va(vname(e.n), e.id), p(lang === 'php' ? '->' : '.'), fnc('getMessage'), p('()')];
+          if (lang === 'cs') return [va(vname(e.n), e.id), p('.'), va('Message')];
+          if (lang === 'ts') return [p('('), va(e.n, e.id), kw(' as '), typ('Error'), p(').'), va('message')];
+        }
         return [va(vname(e.n), e.id)];
       case 'neg':
         return [op('-'), ...ex(e.a, 11)];
@@ -192,7 +244,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         if (a?.k === 'map') {
           if (lang === 'ts') return [...ex(e.a, 12), p('.'), fnc('get'), ...paren(ex(e.i)), op('!')];
           if (lang === 'java') return [...ex(e.a, 12), p('.'), fnc('get'), ...paren(ex(e.i))];
-          if (lang === 'rust') return [...ex(e.a, 12), p('[&'), ...ex(e.i), p(']')];
+          if (lang === 'rust') return [...ex(e.a, 12), p('['), ...byRef(e.i), p(']')];
           return [...ex(e.a, 12), p('['), ...ex(e.i), p(']')];
         }
         if (a?.k === 'queue' && (lang === 'java' || lang === 'cs')) return [...ex(e.a, 12), p('.'), fnc(lang === 'java' ? 'peek' : 'Peek'), p('()')];
@@ -226,7 +278,37 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         }
         return a;
       }
+      case 'this':
+        return [self(e.id)];
+      case 'make': {
+        const f = lineOf(prog, e.c).find((c) => c.make)?.make;
+        const args = e.args.map((x, i) => (f ? handed(x, f, i) : ex(x)));
+        if (lang === 'go') return [fnc(`New${e.c}`, e.id), ...paren(join(args))];
+        if (lang === 'rust') return [typ(e.c, e.id), p('::'), fnc('new'), ...paren(join(args))];
+        if (lang === 'py') return [typ(e.c, e.id), ...paren(join(args))];
+        return [kw('new '), typ(e.c, e.id), ...paren(join(args))];
+      }
+      case 'ask': {
+        const cls = e.a.ty?.k === 'obj' ? e.a.ty.n : '';
+        const f = wayOf(prog, cls, e.f);
+        const args = e.args.map((x, i) => (f ? handed(x, f, i) : ex(x)));
+        const way = lang === 'rust' && cls ? inside(cls, (c) => c.ways.some((w) => w.name === e.f) || c.does.some((d) => !!wayOf(prog, d, e.f))) : [];
+        return [...ex(e.a, 12), ...way, p(lang === 'php' ? '->' : '.'), fnc(wayName(cls, e.f), e.id), ...paren(join(args))];
+      }
+      case 'up': {
+        const base = classes.get(cur.of!)!.base!;
+        const f = wayOf(prog, base, e.f);
+        const args = e.args.map((x, i) => (f ? handed(x, f, i) : ex(x)));
+        const front: Tok[] =
+          lang === 'cs' ? [kw('base'), p('.')] : lang === 'php' ? [kw('parent'), p('::')] : lang === 'py' ? [fnc('super'), p('().')] : lang === 'go' ? [self(), p('.'), typ(base), p('.')] : lang === 'rust' ? [self(), p('.'), va(snake(base).replace(/^_/, '')), p('.')] : [kw('super'), p('.')];
+        return [...front, fnc(wayName(base, e.f), e.id), ...paren(join(args))];
+      }
       case 'field':
+        if (e.a.ty?.k === 'obj') {
+          const cls = e.a.ty.n;
+          const way = lang === 'rust' ? inside(cls, (c) => c.fields.some((x) => x.n === e.f)) : [];
+          return [...ex(e.a, 12), ...way, p(lang === 'php' ? '->' : '.'), va(fieldIn(cls, e.f), e.id)];
+        }
         if (arena) return [va('nodes'), p('['), ...ex(e.a), p('].'), va(e.f, e.id)];
         return [...ex(e.a, 12), p(lang === 'php' ? '->' : '.'), va(field(e.f), e.id)];
       case 'call': {
@@ -235,6 +317,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
           const want = f?.params[i]?.ty;
           if (want?.k === 'dbl' && isInt(x)) return wide(x, 0);
           if (lang !== 'rust' || !want) return ex(x);
+          if (want.k === 'obj') return handed(x, f!, i);
           return pass(x, want, !!info.touched.get(e.f)?.has(f.params[i]!.n));
         });
         if (arena && needsArena(e.f)) args.unshift([va('nodes')]);
@@ -260,6 +343,45 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
     const f = sigs.get(name)!;
     return makesNodes.has(name) || f.params.some((x) => x.ty.k === 'node' || x.ty.k === 'tree');
   };
+  /** Rust: does a function keep what it gets, in a field or in a list? Then it needs the thing itself, not a look at it. */
+  const keeps = (f: Fn, n: string): boolean => {
+    let yes = false;
+    const is = (x: Expr | undefined) => x?.e === 'var' && x.n === n;
+    eachStmt(f.body, (s) => {
+      if (s.s === 'assign' && is(s.v) && s.to.e !== 'var') yes = true;
+      if (s.s === 'do' && s.m === 'push' && is(s.args[0])) yes = true;
+      if (s.s === 'return' && s.v && is(s.v)) yes = true;
+      if (s.s === 'super') {
+        const up = lineOf(prog, f.of!).slice(1).find((c) => c.make)?.make;
+        s.args.forEach((x, i) => (yes ||= is(x) && !!up && keeps(up, up.params[i]!.n)));
+      }
+    });
+    return yes;
+  };
+  /** One value on its way into a function of a class. */
+  const handed = (x: Expr, f: Fn, i: number): Tok[] => {
+    const want = f.params[i]?.ty;
+    if (!want) return ex(x);
+    if (want.k === 'dbl' && isInt(x)) return wide(x, 0);
+    if (lang !== 'rust') return ex(x);
+    if (want.k === 'obj') {
+      if (keeps(f, f.params[i]!.n)) return isFace(want) && !isFace(x.ty) ? [typ('Box'), p('::'), fnc('new'), ...paren(ex(x))] : ex(x);
+      if (x.e === 'var' && (refs.has(x.n) || cur.params.some((y) => y.n === x.n))) return isFace(want) && isFace(x.ty) && refs.has(x.n) && !cur.params.some((y) => y.n === x.n) ? [...ex(x), p('.'), fnc('as_ref'), p('()')] : ex(x);
+      if (x.e === 'this') return ex(x);
+      return [op(info.touched.get(key(f))?.has(f.params[i]!.n) ? '&mut ' : '&'), ...ex(x)];
+    }
+    if ('of' in want && keeps(f, f.params[i]!.n)) return ex(x);
+    return pass(x, want, !!info.touched.get(key(f))?.has(f.params[i]!.n));
+  };
+  /** Rust: a text that has to belong to somebody. */
+  const owned = (x: Expr, v: Tok[]): Tok[] => {
+    if (lang !== 'rust' || x.ty?.k !== 'str') return v;
+    if (x.e === 'str' || (x.e === 'var' && (refs.has(x.n) || cur.params.some((y) => y.n === x.n)))) return [...v, p('.'), fnc('to_string'), p('()')];
+    if (x.e === 'field' || x.e === 'idx' || x.e === 'var') return [...v, p('.'), fnc('clone'), p('()')];
+    return v;
+  };
+  /** Rust: things in a list or a field of an interface type live in a box. */
+  const boxed = (x: Expr, want: Ty | undefined, v: Tok[]): Tok[] => (lang === 'rust' && want && isFace(want) && !isFace(x.ty) ? [typ('Box'), p('::'), fnc('new'), ...paren(v)] : v);
   /** Rust says how a value is handed over. */
   const pass = (x: Expr, want: Ty, change: boolean): Tok[] => {
     if (!('of' in want) && want.k !== 'str') return ex(x);
@@ -333,12 +455,31 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
       case 'php':
         return [...no, word('isset'), p('('), ...ex(box, 12), p('['), ...ex(e.a), p('])')];
       case 'rust':
-        return [...no, ...ex(box, 12), p('.'), word(isMap ? 'contains_key' : 'contains'), p('(&'), ...ex(e.a, 12), p(')')];
+        return [...no, ...ex(box, 12), p('.'), word(isMap ? 'contains_key' : 'contains'), p('('), ...byRef(e.a), p(')')];
     }
   };
 
   const builtin = (e: Expr & { e: 'fn' }, min: number): Tok[] => {
     const args = e.args.map((x) => ex(x));
+    if (e.f === 'join') {
+      const [l, by] = [args[0]!, args[1]!];
+      if (lang === 'java') return [typ('String'), p('.'), fnc('join', e.id), ...paren(join([by, l]))];
+      if (lang === 'cs') return [typ('string'), p('.'), fnc('Join', e.id), ...paren(join([by, l]))];
+      if (lang === 'py') return [...by, p('.'), fnc('join', e.id), ...paren(l)];
+      if (lang === 'go') return [va('strings'), p('.'), fnc('Join', e.id), ...paren(join([l, by]))];
+      if (lang === 'php') return [fnc('implode', e.id), ...paren(join([by, l]))];
+      return [...ex(e.args[0]!, 12), p('.'), fnc('join', e.id), ...paren(by)];
+    }
+    if (e.f === 'num') {
+      const x = args[0]!;
+      if (lang === 'java') return [typ('Integer'), p('.'), fnc('parseInt', e.id), ...paren(x)];
+      if (lang === 'cs') return [typ('int'), p('.'), fnc('Parse', e.id), ...paren(x)];
+      if (lang === 'py') return [fnc('int', e.id), ...paren(x)];
+      if (lang === 'go') return [va('strconv'), p('.'), fnc('Atoi', e.id), ...paren(x)];
+      if (lang === 'php') return (min > 11 ? paren : (y: Tok[]) => y)([p('('), typ('int', e.id), p(') '), ...ex(e.args[0]!, 12)]);
+      if (lang === 'rust') return [...ex(e.args[0]!, 12), p('.'), fnc('parse', e.id), p('::<'), typ('i64'), p('>().'), fnc('unwrap'), p('()')];
+      return [fnc('Number', e.id), ...paren(x)];
+    }
     if (e.f === 'code') {
       const x = e.args[0]!;
       const cast = (tyName: string): Tok[] => (min > 10 ? paren : (y: Tok[]) => y)([p('('), typ(tyName), p(')'), ...ex(x, 12)]);
@@ -377,6 +518,45 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
     const k = e.a.ty?.k;
     const args = e.args.map((x) => ex(x));
     const dot = (n: string, ...x: Tok[][]) => [...a, p('.'), fnc(n), ...paren(join(x))];
+    const [y, z] = [args[0], args[1]];
+    const go = (n: string, ...x: Tok[][]) => [va('strings'), p('.'), fnc(n, e.id), ...paren(join([ex(e.a), ...x]))];
+    const php = (n: string, ...x: Tok[][]) => [fnc(n, e.id), ...paren(join(x))];
+    // Rust looks for a text inside of another one by reference.
+    const look = lang === 'rust' && y && e.args[0]!.e !== 'str' && !(e.args[0]!.e === 'var' && cur.params.some((q) => q.n === (e.args[0] as { n: string }).n)) ? [op('&'), ...y] : y;
+    if (e.m === 'upper' || e.m === 'lower') {
+      const up = e.m === 'upper';
+      if (lang === 'go') return go(up ? 'ToUpper' : 'ToLower');
+      if (lang === 'php') return php(up ? 'strtoupper' : 'strtolower', ex(e.a));
+      return dot({ py: e.m, cs: up ? 'ToUpper' : 'ToLower', rust: up ? 'to_uppercase' : 'to_lowercase' }[lang as string] ?? (up ? 'toUpperCase' : 'toLowerCase'));
+    }
+    if (e.m === 'trim') {
+      if (lang === 'go') return go('TrimSpace');
+      if (lang === 'php') return php('trim', ex(e.a));
+      if (lang === 'rust') return [...dot('trim'), p('.'), fnc('to_string'), p('()')];
+      return dot({ py: 'strip', cs: 'Trim' }[lang as string] ?? 'trim');
+    }
+    if (e.m === 'has') {
+      if (lang === 'py' || lang === 'plain') return [...ex(e.args[0]!, 5), kw(' in ', e.id), ...ex(e.a, 5)];
+      if (lang === 'go') return go('Contains', y!);
+      if (lang === 'php') return php('str_contains', ex(e.a), y!);
+      return dot({ ts: 'includes', cs: 'Contains' }[lang as string] ?? 'contains', look!);
+    }
+    if (e.m === 'starts') {
+      if (lang === 'go') return go('HasPrefix', y!);
+      if (lang === 'php') return php('str_starts_with', ex(e.a), y!);
+      return dot({ py: 'startswith', cs: 'StartsWith', rust: 'starts_with' }[lang as string] ?? 'startsWith', look!);
+    }
+    if (e.m === 'split') {
+      if (lang === 'go') return go('Split', y!);
+      if (lang === 'php') return php('explode', y!, ex(e.a));
+      if (lang === 'rust') return [...dot('split', look!), p('.'), fnc('map'), p('(|'), va('x'), p('| '), va('x'), p('.'), fnc('to_string'), p('()).'), fnc('collect'), p('::<'), typ('Vec<String>'), p('>()')];
+      return dot(lang === 'cs' ? 'Split' : 'split', y!);
+    }
+    if (e.m === 'replace') {
+      if (lang === 'go') return go('ReplaceAll', y!, z!);
+      if (lang === 'php') return php('str_replace', y!, z!, ex(e.a));
+      return dot({ ts: 'replaceAll', cs: 'Replace' }[lang as string] ?? 'replace', look!, z!);
+    }
     if (e.m === 'get') {
       const [key, d] = [args[0]!, args[1]!];
       switch (lang) {
@@ -391,7 +571,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         case 'php':
           return paren([...a, p('['), ...key, p(']'), op(' ?? '), ...d]);
         case 'rust':
-          return [op('*'), ...a, p('.'), fnc('get'), p('(&'), ...key, p(').'), fnc('unwrap_or'), p('(&'), ...d, p(')')];
+          return [op('*'), ...a, p('.'), fnc('get'), p('('), ...byRef(e.args[0]!), p(').'), fnc('unwrap_or'), p('(&'), ...d, p(')')];
         case 'plain':
           return [...a, p('['), ...key, p(']'), kw(' or '), ...d];
         default:
@@ -566,7 +746,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
       if (lang === 'ts' || lang === 'java' || lang === 'rust') {
         const old: Tok[] = plain ? [] : [...ex(to, 9), op(` ${sign.s.trim()[0]} `, sign.id)];
         const full = plain ? v : [...old, ...ex(val, 10)];
-        return out([...a, p('.'), fnc({ ts: 'set', java: 'put', rust: 'insert' }[lang]), ...paren(join([k, full])), ...semi], id);
+        return out([...a, p('.'), fnc({ ts: 'set', java: 'put', rust: 'insert' }[lang]), ...paren(join([owned(to.i, k), full])), ...semi], id);
       }
     }
     if (lang === 'java' && to.e === 'idx' && to.a.ty?.k === 'list') return out([...ex(to.a, 12), p('.'), fnc('set'), ...paren(join([ex(to.i), v])), ...semi], id);
@@ -576,7 +756,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
   const declare = (n: string, id: number, x: Ty | undefined, v: Tok[], e: Expr, stmtId: number) => {
     const twice = info.changed.has(n);
     const name = va(vname(n), id);
-    const grows = !!x && ('of' in x || x.k === 'str');
+    const grows = !!x && ('of' in x || x.k === 'str' || x.k === 'obj');
     switch (lang) {
       case 'plain':
         out([name, op(' = '), ...v], stmtId);
@@ -613,6 +793,11 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
       }
     }
   };
+  const touches2 = (n: string): boolean => {
+    let yes = false;
+    eachStmt(cur.body, (s) => (yes ||= touches(s, n)));
+    return yes;
+  };
   /** Does a statement change what is inside a name? Rust wants to know beforehand. */
   const touches = (s: Stmt, n: string): boolean => {
     const root = (e: Expr): string | null => (e.e === 'var' ? e.n : e.e === 'idx' || e.e === 'field' ? root(e.a) : null);
@@ -623,6 +808,14 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
     for (const top of exprsOf(s))
       eachExpr(top, (e) => {
         if (e.e === 'meth' && e.m === 'pop' && root(e.a) === n) yes = true;
+        if (e.e === 'ask' && e.a.ty?.k === 'obj' && root(e.a) === n) {
+          const w = wayOf(prog, e.a.ty.n, e.f);
+          if (w && info.touched.get(key(w))?.has('this')) yes = true;
+        }
+        if (e.e === 'ask' && e.a.ty?.k === 'obj') {
+          const w = wayOf(prog, e.a.ty.n, e.f);
+          e.args.forEach((x, i) => (yes ||= root(x) === n && !!w && !!info.touched.get(key(w))?.has(w.params[i]?.n ?? '')));
+        }
         if (e.e === 'call') e.args.forEach((x, i) => (yes ||= root(x) === n && !!info.touched.get(e.f)?.has(sigs.get(e.f)?.params[i]?.n ?? '')));
       });
     return yes;
@@ -656,7 +849,25 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
           if (lang === 'cs') v = [p('{ '), ...items, p(' }')];
           if (lang === 'rust') v = [p('['), ...items, p(']')];
         }
-        if (lang === 'rust' && s.v.e === 'var' && s.v.ty?.k === 'str') v = [...v, p('.'), fnc('to_string'), p('()')];
+        if (lang === 'go' && s.v.e === 'fn' && s.v.f === 'num') return void out([...ex(s.to), p(', '), va('_'), op(s.decl ? ' := ' : ' = '), ...v], s.id);
+        if (lang === 'rust' && s.v.e === 'field' && s.v.ty?.k === 'str') v = owned(s.v, v);
+        else if (lang === 'rust' && s.to.e === 'field' && s.op === '=') v = boxed(s.v, s.to.ty, owned(s.v, v));
+        else if (lang === 'rust' && s.v.e === 'var' && s.v.ty?.k === 'str') v = [...v, p('.'), fnc('to_string'), p('()')];
+        // Go and TypeScript have to be told when a list may hold different things.
+        const mixed = s.hint && 'of' in s.hint && isFace(s.hint.of) && s.v.e === 'new';
+        if (mixed && lang === 'rust') {
+          const of = (s.hint as { of: Ty }).of;
+          const items = (s.v as Expr & { e: 'new' }).args.map((x) => boxed(x, of, ex(x)));
+          return void out([kw(info.changed.has((s.to as { n: string }).n) || touches2((s.to as { n: string }).n) ? 'let mut ' : 'let '), ...ex(s.to), p(': '), typ(`Vec<${ty(of)}>`), op(' = '), ...(items.length ? [fnc('vec!'), p('['), ...join(items), p(']')] : [typ('Vec'), p('::'), fnc('new'), p('()')]), p(';')], s.id);
+        }
+        if (mixed && lang === 'ts' && (s.v as Expr & { e: 'new' }).args.length) return void out([kw('const '), ...ex(s.to), p(': '), typ(ty(s.hint!)), op(' = '), ...v, p(';')], s.id);
+        if (s.decl && s.hint?.k === 'obj' && isFace(s.hint)) {
+          const n = ex(s.to);
+          if (lang === 'ts') return void out([kw(info.changed.has((s.to as { n: string }).n) ? 'let ' : 'const '), ...n, p(': '), typ(ty(s.hint)), op(' = '), ...v, p(';')], s.id);
+          if (lang === 'go') return void out([kw('var '), ...n, p(' '), typ(ty(s.hint)), op(' = '), ...v], s.id);
+          if (lang === 'py') return void out([...n, p(': '), typ(ty(s.hint)), op(' = '), ...v], s.id);
+          if (lang === 'rust') return void out([kw(info.changed.has((s.to as { n: string }).n) ? 'let mut ' : 'let '), ...n, p(': '), typ(ty(s.hint)), op(' = '), ...boxed(s.v, s.hint, v), p(';')], s.id);
+        }
         if (s.to.e === 'var' && s.decl) {
           declare(s.to.n, s.to.id, s.hint ?? s.v.ty, v, s.v, s.id);
           fillUp(s.to, s.v, s.id);
@@ -695,7 +906,8 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         }
         let v = ex(s.args[0]!);
         const dot = (n: string, amp = false) => out([...a, p('.'), fnc(n), p(amp ? '(&' : '('), ...v, p(')'), ...semi], s.id);
-        if (lang === 'rust' && s.args[0]!.ty?.k === 'str' && s.args[0]!.e === 'var') v = [...v, p('.'), fnc('clone'), p('()')];
+        if (lang === 'rust' && s.args[0]!.ty?.k === 'str') v = owned(s.args[0]!, v);
+        if (lang === 'rust' && s.a.ty && 'of' in s.a.ty) v = boxed(s.args[0]!, s.a.ty.of, v);
         if (s.m === 'push') {
           if (lang === 'go') return void out([...a, op(' = '), fnc('append'), ...paren(join([a, v]))], s.id);
           if (lang === 'php') return void out([...a, p('[]'), op(' = '), ...v, p(';')], s.id);
@@ -753,8 +965,48 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         if (lang === 'go' && s.v.e === 'meth' && s.v.m === 'pop') v = [...ex(s.v.a), p('['), ...(s.v.a.ty?.k === 'queue' ? [num('0')] : [fnc('len'), ...paren(ex(s.v.a)), op('-'), num('1')]), p(']')];
         if (lang === 'java' && cur.ret.k === 'arr' && s.v.e === 'new' && s.v.of === 'list') v = [kw('new '), typ(ty(cur.ret)), p('{'), ...join(s.v.args.map((x) => ex(x))), p('}')];
         if (lang === 'cs' && cur.ret.k === 'arr' && s.v.e === 'new' && s.v.of === 'list') v = [kw('new '), typ(ty(cur.ret)), p(' { '), ...join(s.v.args.map((x) => ex(x))), p(' }')];
+        if (lang === 'rust' && cur.ret.k === 'str' && s.v.e === 'field') v = owned(s.v, v);
+        if (lang === 'rust') v = boxed(s.v, cur.ret, v);
         if (lang === 'rust' && cur.ret.k === 'str' && (s.v.e === 'str' || (s.v.e === 'var' && cur.params.some((x) => x.n === (s.v as { n: string }).n)))) v = [...v, p('.'), fnc('to_string'), p('()')];
         out([kw('return '), ...v, ...semi], s.id);
+        return;
+      }
+      case 'super': {
+        const up = lineOf(prog, cur.of!).slice(1).find((c) => c.make)?.make;
+        const args = join(s.args.map((x, i) => (up ? handed(x, up, i) : ex(x))));
+        if (lang === 'java' || lang === 'ts' || lang === 'plain') out([kw('super'), ...paren(args), ...semi], s.id);
+        if (lang === 'php') out([kw('parent'), p('::'), fnc('__construct'), ...paren(args), p(';')], s.id);
+        if (lang === 'py') out([fnc('super'), p('().'), fnc('__init__'), ...paren(args)], s.id);
+        return;
+      }
+      case 'throw': {
+        const v = ex(s.v);
+        if (lang === 'go' || lang === 'rust') throw new CodeError('This language has no exceptions', 0);
+        if (lang === 'py') return void out([kw('raise '), typ('ValueError'), ...paren(v)], s.id);
+        const kind = { java: 'IllegalArgumentException', cs: 'ArgumentException', php: 'InvalidArgumentException' }[lang as string] ?? 'Error';
+        return void out([kw('throw new '), typ(kind), ...paren(v), ...semi], s.id);
+      }
+      case 'try': {
+        if (lang === 'go' || lang === 'rust') throw new CodeError('This language has no exceptions', 0);
+        const used = (() => {
+          let yes = false;
+          eachStmt(s.els, (y) => exprsOf(y).forEach((top) => eachExpr(top, (e) => (yes ||= e.e === 'var' && e.n === s.v))));
+          return yes;
+        })();
+        out([kw('try'), ...headOpen], s.id);
+        inner(s.body);
+        const v = va(vname(s.v));
+        const heads: Partial<Record<LangId, Tok[]>> = {
+          java: [p('} '), kw('catch '), p('('), typ('RuntimeException'), p(' '), v, p(') {')],
+          cs: [p('} '), kw('catch '), p('('), typ('Exception'), ...(used ? [p(' '), v] : []), p(') {')],
+          ts: used ? [p('} '), kw('catch '), p('('), v, p(') {')] : [p('} '), kw('catch'), p(' {')],
+          php: [p('} '), kw('catch '), p('('), typ('Throwable'), ...(used ? [p(' '), v] : []), p(') {')],
+          py: [kw('except '), typ('Exception'), ...(used ? [kw(' as '), v] : []), p(':')],
+          plain: [kw('catch '), v],
+        };
+        out(heads[lang]!, s.elsId);
+        inner(s.els);
+        close();
         return;
       }
       case 'break':
@@ -846,7 +1098,7 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         const br = end ? '\\n' : '';
         if (points) return line(fnc('printf'), ...paren(join([[str(`"${verbs({ int: '%d', any: '%s' })}${br}"`)], ...values.map((v) => (v.x.ty?.k === 'bool' ? yesNo(v.x) : ex(v.x)))])));
         if (!values.length) return line(kw('echo '), str(`"${esc(parts.join(''))}${br}"`));
-        const simple = values.every((v) => v.x.e === 'var' && v.x.ty?.k !== 'bool') && parts.every((x, i) => typeof x !== 'string' || i === 0 || !/^[\w[]|^->/.test(x));
+        const simple = values.every((v) => v.x.e === 'var' && v.x.ty?.k !== 'bool' && v.x.ty?.k !== 'err') && parts.every((x, i) => typeof x !== 'string' || i === 0 || !/^[\w[]|^->/.test(x));
         if (simple && !only) return line(kw('echo '), ...holes('"', `${br}"`, (v) => ex(v.x)));
         const pieces = parts.map((x) => (typeof x === 'string' ? [q(x)] : x.x.ty?.k === 'bool' ? yesNo(x.x) : ex(x.x, 10)));
         if (br) {
@@ -949,12 +1201,253 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
 
   /* ------------------------------------------------------------ functions */
 
+  /** Which functions are replaced further down? C# wants to know at both ends. */
+  const over = (c: Class, w: Fn): boolean => lineOf(prog, c.name).slice(1).some((b) => b.ways.some((x) => x.name === w.name));
+  const under = (c: Class, w: Fn): boolean => (prog.classes ?? []).some((d) => d !== c && lineOf(prog, d.name).slice(1).includes(c) && d.ways.some((x) => x.name === w.name));
+  const promised = (c: Class, w: Fn): string | undefined => c.does.find((d) => !!wayOf(prog, d, w.name));
+
+  /** The parameters of a function. */
+  const paramsOf = (f: Fn): Tok[][] =>
+    f.params.map((x): Tok[] => {
+      const name = va(vname(x.n));
+      const ch = !!info.touched.get(key(f))?.has(x.n);
+      if (lang === 'plain') return [name];
+      if (lang === 'ts' || lang === 'py') return [name, p(': '), typ(ty(x.ty))];
+      if (lang === 'go') return [name, p(' '), typ(ty(x.ty))];
+      if (lang === 'java' || lang === 'cs') return [typ(ty(x.ty)), p(' '), name];
+      if (lang === 'php') return [typ(ty(x.ty)), p(ch && 'of' in x.ty ? ' &' : ' '), name];
+      const inn = x.ty;
+      const kept = (inn.k === 'obj' || 'of' in inn) && keeps(f, x.n);
+      const shape = kept ? ty(inn) : inn.k === 'obj' ? `&${ch ? 'mut ' : ''}${faces.has(inn.n) ? `dyn ${inn.n}` : inn.n}` : inn.k === 'str' ? '&str' : inn.k === 'arr' ? `&${ch ? 'mut ' : ''}[${ty(inn.of)}]` : 'of' in inn ? `&${ch ? 'mut ' : ''}${ty(inn)}` : ty(inn);
+      return [...(info.changed.has(x.n) && !('of' in inn) ? [kw('mut ')] : []), name, p(': '), typ(shape)];
+    });
+  const enter = (f: Fn) => {
+    cur = f;
+    chars = new Set();
+    refs = new Set(f.params.filter((x) => !(lang === 'rust' && (x.ty.k === 'obj' || 'of' in x.ty) && keeps(f, x.n))).map((x) => x.n));
+  };
+  const start0 = (t: Ty): Tok[] => {
+    const zero: Partial<Record<Ty['k'], Tok[]>> = { int: [num('0')], dbl: [num('0.0')], bool: [kw(lang === 'py' ? 'False' : 'false')], str: lang === 'rust' ? [typ('String'), p('::'), fnc('new'), p('()')] : [str('""')] };
+    return zero[t.k] ?? ('of' in t ? made({ id: 0, e: 'new', of: t.k === 'arr' ? 'list' : (t.k as 'list'), args: [], ty: t }) : nil(0));
+  };
+
+  const interfaceOf = (c: Class) => {
+    const sign = (w: Fn): Tok[] => paren(join(paramsOf(w)));
+    if (lang === 'java' || lang === 'ts' || lang === 'cs' || lang === 'php') out([kw('interface '), typ(cname(c.name)), p(' {')], c.id);
+    if (lang === 'go') out([kw('type '), typ(c.name), kw(' interface'), p(' {')], c.id);
+    if (lang === 'rust') out([kw('trait '), typ(c.name), p(' {')], c.id);
+    if (lang === 'py') out([kw('class '), typ(c.name), p('('), typ('ABC'), p('):')], c.id);
+    if (lang === 'plain') out([kw('interface '), typ(c.name)], c.id);
+    ind++;
+    c.ways.forEach((w, i) => {
+      const n = fnc(wayName(c.name, w.name), w.id);
+      const ret = typ(ty(w.ret));
+      const none = w.ret.k === 'void';
+      if (lang === 'java' || lang === 'cs') out([ret, p(' '), n, ...sign(w), p(';')], w.id);
+      if (lang === 'ts') out([n, ...sign(w), p(': '), ret, p(';')], w.id);
+      if (lang === 'php') out([kw('public function '), n, ...sign(w), p(': '), ret, p(';')], w.id);
+      if (lang === 'go') out([n, ...sign(w), ...(none ? [] : [p(' '), ret])], w.id);
+      if (lang === 'rust') out([kw('fn '), n, ...paren(join([[op(info.touched.get(key(w))?.has('this') ? '&mut ' : '&'), kw('self')], ...paramsOf(w)])), ...(none ? [] : [op(' -> '), ret]), p(';')], w.id);
+      if (lang === 'plain') out([n, ...sign(w)], w.id);
+      if (lang === 'py') {
+        if (i) out([]);
+        out([op('@'), fnc('abstractmethod')]);
+        out([kw('def '), n, ...paren(join([[kw('self')], ...paramsOf(w)])), op(' -> '), ret, p(':')], w.id);
+        ind++;
+        out([kw('pass')]);
+        ind--;
+      }
+    });
+    ind--;
+    close();
+  };
+
+  /** What a constructor does, sorted: first the class above, then the fields, then everything else. */
+  const birth = (c: Class) => {
+    const body = c.make?.body ?? [];
+    const up = body.find((x): x is Stmt & { s: 'super' } => x.s === 'super');
+    const sets = new Map<string, Expr>();
+    const rest: Stmt[] = [];
+    for (const x of body) {
+      if (x === up) continue;
+      if (x.s === 'assign' && x.op === '=' && x.to.e === 'field' && x.to.a.e === 'this' && c.fields.some((f) => f.n === (x.to as { f: string }).f) && !rest.length) sets.set(x.to.f, x.v);
+      else rest.push(x);
+    }
+    return { up, sets, rest };
+  };
+
+  const classOf = (c: Class) => {
+    if (c.face) return interfaceOf(c);
+    const make: Fn = c.make ?? { name: 'new', params: [], ret: { k: 'void' }, body: [], id: c.id, of: c.name };
+    const wayHead = (w: Fn): Tok[] => {
+      const n = fnc(wayName(c.name, w.name), w.id);
+      const list = paren(join(paramsOf(w)));
+      const ret = typ(ty(w.ret));
+      const none = w.ret.k === 'void';
+      const who = w.hidden ? 'private ' : 'public ';
+      switch (lang) {
+        case 'java':
+          return [kw(who), ret, p(' '), n, ...list, p(' {')];
+        case 'cs':
+          return [kw(`${who}${over(c, w) ? 'override ' : under(c, w) ? 'virtual ' : ''}`), ret, p(' '), n, ...list, p(' {')];
+        case 'ts':
+          return [...(w.hidden ? [kw('private ')] : []), n, ...list, p(': '), ret, p(' {')];
+        case 'php':
+          return [kw(`${who}function `), n, ...list, p(': '), ret, p(' {')];
+        case 'py':
+          return [kw('def '), n, ...paren(join([[kw('self')], ...paramsOf(w)])), op(' -> '), ret, p(':')];
+        case 'go':
+          return [kw('func '), p('('), va(me(w)), p(' '), typ(`*${c.name}`), p(') '), n, ...list, ...(none ? [] : [p(' '), ret]), p(' {')];
+        case 'rust':
+          return [kw('fn '), n, ...paren(join([[op(info.touched.get(key(w))?.has('this') ? '&mut ' : '&'), kw('self')], ...paramsOf(w)])), ...(none ? [] : [op(' -> '), ret]), p(' {')];
+        default:
+          return [n, ...list];
+      }
+    };
+    const ways = (list: Fn[], first: boolean) =>
+      list.forEach((w, i) => {
+        if (i || !first) out([]);
+        enter(w);
+        if (lang === 'java' && (over(c, w) || promised(c, w))) out([op('@'), typ('Override')]);
+        out(wayHead(w), w.id);
+        inner(w.body);
+        close();
+      });
+
+    if (lang === 'go') {
+      const { up, sets, rest } = birth(c);
+      out([kw('type '), typ(c.name), kw(' struct'), p(' {')], c.id);
+      ind++;
+      if (c.base) out([typ(c.base)]);
+      const wide0 = Math.max(0, ...c.fields.map((f) => fieldIn(c.name, f.n).length));
+      c.fields.forEach((f) => out([va(fieldIn(c.name, f.n)), p(' '.repeat(wide0 - fieldIn(c.name, f.n).length + 1)), typ(ty(f.ty))], f.id));
+      ind--;
+      out([p('}')]);
+      out([]);
+      enter(make);
+      out([kw('func '), fnc(`New${c.name}`, make.id), ...paren(join(paramsOf(make))), p(' '), typ(`*${c.name}`), p(' {')], make.id);
+      ind++;
+      const items: Tok[][] = [];
+      if (c.base) items.push([va(c.base), p(': '), op('*'), fnc(`New${c.base}`), ...paren(join((up?.args ?? []).map((x, i) => handed(x, lineOf(prog, c.base!).find((k) => k.make)!.make!, i))))]);
+      for (const f of c.fields) {
+        const v = sets.get(f.n) ?? f.v;
+        if (v && !(v.e === 'int' && v.v === 0) && !(v.e === 'new' && !v.args.length && v.of === 'list')) items.push([va(fieldIn(c.name, f.n)), p(': '), ...(f.ty.k === 'dbl' && isInt(v) ? wide(v, 0) : ex(v))]);
+      }
+      const lit: Tok[] = [op('&'), typ(c.name), p('{'), ...join(items), p('}')];
+      if (rest.length) {
+        out([va(me(make)), op(' := '), ...lit]);
+        rest.forEach(stmt);
+        out([kw('return '), va(me(make))]);
+      } else out([kw('return '), ...lit]);
+      ind--;
+      out([p('}')]);
+      if (c.ways.length) ways(c.ways, false);
+      return;
+    }
+    if (lang === 'rust') {
+      const { up, sets, rest } = birth(c);
+      out([kw('struct '), typ(c.name), p(' {')], c.id);
+      ind++;
+      const part = c.base ? snake(c.base).replace(/^_/, '') : '';
+      if (c.base) out([va(part), p(': '), typ(c.base), p(',')]);
+      c.fields.forEach((f) => out([va(snake(f.n)), p(': '), typ(ty(f.ty)), p(',')], f.id));
+      ind--;
+      out([p('}')]);
+      out([]);
+      const own = c.ways.filter((w) => !promised(c, w));
+      out([kw('impl '), typ(c.name), p(' {')]);
+      ind++;
+      enter(make);
+      out([kw('fn '), fnc('new', make.id), ...paren(join(paramsOf(make))), op(' -> '), typ(c.name), p(' {')], make.id);
+      ind++;
+      rest.forEach(stmt);
+      const items: Tok[][] = [];
+      if (c.base) items.push([va(part), p(': '), typ(c.base), p('::'), fnc('new'), ...paren(join((up?.args ?? []).map((x, i) => handed(x, lineOf(prog, c.base!).find((k) => k.make)!.make!, i))))]);
+      for (const f of c.fields) {
+        const v = sets.get(f.n) ?? f.v;
+        const n = snake(f.n);
+        const val = v ? (v.e === 'new' && !v.args.length ? start0(f.ty) : v.e === 'str' && !v.v ? start0(f.ty) : f.ty.k === 'dbl' && isInt(v) ? wide(v, 0) : boxed(v, f.ty, owned(v, ex(v)))) : start0(f.ty);
+        items.push(val.length === 1 && val[0]!.s === n ? [va(n)] : [va(n), p(': '), ...val]);
+      }
+      out([typ(c.name), p(' { '), ...join(items), p(' }')]);
+      ind--;
+      out([p('}')]);
+      ways(own, false);
+      ind--;
+      out([p('}')]);
+      for (const d of c.does) {
+        out([]);
+        out([kw('impl '), typ(d), kw(' for '), typ(c.name), p(' {')]);
+        ind++;
+        ways(c.ways.filter((w) => promised(c, w) === d), true);
+        ind--;
+        out([p('}')]);
+      }
+      return;
+    }
+
+    const above: Tok[] = (() => {
+      const names = (l: string[]) => join(l.map((x) => [typ(cname(x))]));
+      if (lang === 'cs') return c.base || c.does.length ? [p(' : '), ...names([...(c.base ? [c.base] : []), ...c.does])] : [];
+      if (lang === 'py') return c.base || c.does.length ? paren(names([...(c.base ? [c.base] : []), ...c.does])) : [];
+      return [...(c.base ? [kw(' extends '), typ(c.base)] : []), ...(c.does.length ? [kw(' implements '), ...names(c.does)] : [])];
+    })();
+    out([kw('class '), typ(c.name), ...above, ...headOpen], c.id);
+    ind++;
+    let empty0 = true;
+    if (lang !== 'py')
+      for (const f of c.fields) {
+        empty0 = false;
+        const n = va(lang === 'php' ? `$${f.n}` : fieldIn(c.name, f.n));
+        const who = f.hidden ? 'private ' : 'public ';
+        // A list has to exist before somebody can put something in.
+        const set = c.make?.body.some((x) => x.s === 'assign' && x.to.e === 'field' && x.to.a.e === 'this' && x.to.f === f.n);
+        const first: Tok[] = f.v ? [op(' = '), ...ex(f.v)] : 'of' in f.ty && !set ? [op(' = '), ...(lang === 'php' ? [p('[]')] : start0(f.ty))] : [];
+        const missing = lang === 'cs' && !f.v && !c.make && f.ty.k === 'str' ? [op(' = '), str('""')] : [];
+        if (lang === 'ts') out([...(f.hidden ? [kw('private ')] : []), n, p(': '), typ(ty(f.ty)), ...first, p(';')], f.id);
+        else if (lang === 'plain') out([n], f.id);
+        else out([kw(who), typ(ty(f.ty)), p(' '), n, ...first, ...missing, p(';')], f.id);
+      }
+    const needs = c.make || (lang === 'py' && c.fields.length && !c.base);
+    if (needs) {
+      if (!empty0) out([]);
+      enter(make);
+      const list = paramsOf(make);
+      const up = make.body.find((x): x is Stmt & { s: 'super' } => x.s === 'super');
+      if (lang === 'java') out([kw('public '), fnc(c.name, make.id), ...paren(join(list)), p(' {')], make.id);
+      if (lang === 'cs') out([kw('public '), fnc(c.name, make.id), ...paren(join(list)), ...(up ? [p(' : '), kw('base'), ...paren(join(up.args.map((x) => ex(x))))] : []), p(' {')], make.id);
+      if (lang === 'ts') out([kw('constructor'), ...paren(join(list)), p(' {')], make.id);
+      if (lang === 'php') out([kw('public function '), fnc('__construct', make.id), ...paren(join(list)), p(' {')], make.id);
+      if (lang === 'py') out([kw('def '), fnc('__init__', make.id), ...paren(join([[kw('self')], ...list])), p(':')], make.id);
+      if (lang === 'plain') out([kw('new'), ...paren(join(list))], make.id);
+      ind++;
+      if (lang === 'py') {
+        const set = new Set(make.body.flatMap((x) => (x.s === 'assign' && x.to.e === 'field' && x.to.a.e === 'this' && x.op === '=' ? [x.to.f] : [])));
+        if (up) stmt(up);
+        for (const f of c.fields) if (!set.has(f.n)) out([kw('self'), p('.'), va(fieldIn(c.name, f.n)), op(' = '), ...(f.v ? ex(f.v) : start0(f.ty))], f.id);
+      }
+      make.body.forEach((x) => (x === up && (lang === 'py' || lang === 'cs') ? undefined : stmt(x)));
+      ind--;
+      close();
+      empty0 = false;
+    }
+    if (c.ways.length) ways(c.ways, empty0);
+    else if (empty0 && lang === 'py') out([kw('pass')]);
+    ind--;
+    close();
+  };
+  const allClasses = () =>
+    (prog.classes ?? []).forEach((c, i) => {
+      if (i) out([]);
+      classOf(c);
+    });
+
   const one = (f: Fn, n: number) => {
     cur = f;
     chars = new Set();
     refs = new Set(f.params.map((x) => x.n));
     if (n) out([]);
-    const mine = info.touched.get(f.name)!;
+    const mine = info.touched.get(key(f))!;
     const params = f.params.map((x): Tok[] => {
       const name = va(vname(x.n));
       const ch = mine.has(x.n);
@@ -973,7 +1466,8 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
           return [typ(ty(x.ty)), p(ch && 'of' in x.ty ? ' &' : ' '), name];
         case 'rust': {
           const inn = x.ty;
-          const shape = inn.k === 'str' ? '&str' : inn.k === 'arr' ? `&${ch ? 'mut ' : ''}[${ty(inn.of)}]` : 'of' in inn ? `&${ch ? 'mut ' : ''}${ty(inn)}` : ty(inn);
+          const kept = (inn.k === 'obj' || 'of' in inn) && f.of !== undefined && keeps(f, x.n);
+          const shape = kept ? ty(inn) : inn.k === 'obj' ? `&${ch ? 'mut ' : ''}${faces.has(inn.n) ? `dyn ${inn.n}` : inn.n}` : inn.k === 'str' ? '&str' : inn.k === 'arr' ? `&${ch ? 'mut ' : ''}[${ty(inn.of)}]` : 'of' in inn ? `&${ch ? 'mut ' : ''}${ty(inn)}` : ty(inn);
           return [...(info.changed.has(x.n) && !('of' in inn) ? [kw('mut ')] : []), name, p(': '), typ(shape)];
         }
       }
@@ -1027,7 +1521,9 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
     go: [kw('func '), fnc('main'), p('() {')],
     rust: [kw('fn '), fnc('main'), p('() {')],
   };
+  const some = (prog.classes ?? []).length > 0;
   if (whole && lang === 'php') (out([kw('<?php')]), out([]));
+  const goTop = lines.length;
   if (whole && lang === 'go') (out([kw('package '), va('main')]), out([]), out([kw('import '), str('"fmt"')]), out([]));
   if (whole && lang === 'java') {
     const at = lines.length;
@@ -1041,18 +1537,41 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
     close();
     ind--;
     close();
-    if (/\b(List|Map|Set|Deque|Arrays)\b/.test(text(lines))) lines.splice(at, 0, { ind: 0, toks: [kw('import '), va('java.util.*'), p(';')] }, { ind: 0, toks: [] });
+    if (some) (out([]), allClasses());
+    if (/\b(List|Map|Set|Deque|Arrays|HashMap|ArrayList)\b/.test(text(lines))) lines.splice(at, 0, { ind: 0, toks: [kw('import '), va('java.util.*'), p(';')] }, { ind: 0, toks: [] });
     return lines;
   }
+  // C# wants the running part first and the classes at the end. Everywhere else they come first.
+  const late = lang === 'cs';
+  if (some && !late) {
+    allClasses();
+    if (others.length || main.body.length) out([]);
+  }
   others.forEach(one);
-  if (others.length) out([]);
+  if (others.length && main.body.length) out([]);
   start();
   const head = heads[lang];
-  if (head && (whole || others.length)) {
+  if (head && (whole || others.length) && (main.body.length || whole)) {
     out(head);
     inner(main.body);
     close();
   } else main.body.forEach(stmt);
+  if (some && late) {
+    if (others.length || main.body.length) out([]);
+    allClasses();
+  }
+  if (lang === 'go' && whole) {
+    const code = text(lines);
+    const more = ['strconv', 'strings'].filter((x) => code.includes(`${x}.`));
+    if (more.length) lines.splice(goTop + 2, 1, { ind: 0, toks: [kw('import '), p('(')] }, ...['fmt', ...more].map((x) => ({ ind: 1, toks: [str(`"${x}"`)] })), { ind: 0, toks: [p(')')] });
+  }
+  if (lang === 'rust' && whole) {
+    const code = text(lines);
+    const more = ['HashMap', 'HashSet', 'VecDeque'].filter((x) => code.includes(x));
+    if (more.length) lines.unshift({ ind: 0, toks: [kw('use '), va('std::collections::'), typ(more.length > 1 ? `{${more.join(', ')}}` : more[0]!), p(';')] }, { ind: 0, toks: [] });
+  }
+  if (lang === 'py' && whole && /\bdeque\(/.test(text(lines))) lines.unshift({ ind: 0, toks: [kw('from '), va('collections'), kw(' import '), va('deque')] }, { ind: 0, toks: [] });
+  if (lang === 'py' && whole && /\(ABC\)/.test(text(lines))) lines.unshift({ ind: 0, toks: [kw('from '), va('abc'), kw(' import '), va('ABC'), p(', '), va('abstractmethod')] }, { ind: 0, toks: [] });
   return lines;
 }
 

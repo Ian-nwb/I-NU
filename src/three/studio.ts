@@ -26,8 +26,8 @@ function hidden(): WebGLRenderer | null {
 const cache = new Map<string, string>();
 
 /** A picture of somebody, from the chest up. */
-export function portrait(look: Look, { w = 240, h = 300, face, turn = 0.12, close = 1 }: { w?: number; h?: number; face?: FaceId; turn?: number; close?: number } = {}): string {
-  const key = JSON.stringify([look, w, h, face, turn, close]);
+export function portrait(look: Look, { w = 240, h = 300, face, turn = 0.12, close = 1, y = 0 }: { w?: number; h?: number; face?: FaceId; turn?: number; close?: number; /** Higher or lower. */ y?: number } = {}): string {
+  const key = JSON.stringify([look, w, h, face, turn, close, y]);
   const old = cache.get(key);
   if (old) return old;
   const r = hidden();
@@ -39,8 +39,8 @@ export function portrait(look: Look, { w = 240, h = 300, face, turn = 0.12, clos
   scene.add(who.group);
   const tall = look.wear === 'toga' ? 0.1 : 0;
   const camera = new PerspectiveCamera(24, w / h, 0.1, 20);
-  camera.position.set(0, 1.3 + tall, 3.25 / close);
-  camera.lookAt(0, 1.18 + tall, 0);
+  camera.position.set(0, 1.3 + tall + y, 3.25 / close);
+  camera.lookAt(0, 1.18 + tall + y, 0);
   r.setPixelRatio(1);
   r.setSize(w, h, false);
   r.setClearColor(0, 0);

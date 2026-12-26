@@ -1,4 +1,6 @@
-import type { Expr, Fn, Program, Stmt, Ty } from './ast.ts';
+import type { Cls, Expr, Fn, Program, Stmt, Ty } from './ast.ts';
+import { lineOf } from './ast.ts';
+import { wayOf } from './check.ts';
 import type { LangId } from './print.ts';
 
 export interface NodeV {
@@ -9,7 +11,15 @@ export interface NodeV {
   left: NodeV | null;
   right: NodeV | null;
 }
-export type Val = number | string | boolean | null | Val[] | Set<Val> | Map<Val, Val> | NodeV;
+/** An object of a class that the program made itself. */
+export class Obj {
+  readonly cls: Cls;
+  readonly own = new Map<string, Val>();
+  constructor(cls: Cls) {
+    this.cls = cls;
+  }
+}
+export type Val = number | string | boolean | null | Val[] | Set<Val> | Map<Val, Val> | NodeV | Obj;
 
 /** A frozen copy of a value, for the picture next to the code. */
 export type Shot = number | string | boolean | null | { l: Shot[] } | { set: Shot[] } | { m: [Shot, Shot][] } | { n: number };
@@ -39,6 +49,8 @@ export interface Result {
 }
 
 class Stop extends Error {}
+/** An error that the program throws itself. */
+class Thrown extends Stop {}
 class Break {}
 class Continue {}
 class Return {
@@ -51,6 +63,8 @@ class Return {
 let nodes = 0;
 const node = (val: number, tree: boolean): NodeV => ({ '#': ++nodes, tree, val, next: null, left: null, right: null });
 const isNode = (v: Val): v is NodeV => typeof v === 'object' && v !== null && '#' in v;
+/** What is in a field before anybody has put something in. */
+const empty = (t: Ty): Val => (t.k === 'int' || t.k === 'dbl' ? 0 : t.k === 'str' || t.k === 'char' ? '' : t.k === 'bool' ? false : t.k === 'map' ? new Map() : t.k === 'set' ? new Set() : 'of' in t ? [] : null);
 
 /** Turns plain JSON into a value of a type: an array becomes a linked list or a tree where one is asked for. */
 export function make(json: unknown, ty: Ty): Val {
@@ -88,6 +102,7 @@ export function show(v: Val | undefined, ty?: Ty): string {
   if (v === null) return ty?.k === 'node' || ty?.k === 'tree' ? '[]' : 'nil';
   if (typeof v === 'string') return ty?.k === 'char' ? `'${v}'` : `"${v}"`;
   if (typeof v !== 'object') return String(v);
+  if (v instanceof Obj) return `a ${v.cls.name}`;
   if (Array.isArray(v)) return `[${v.map((x) => show(x, ty && 'of' in ty ? ty.of : undefined)).join(', ')}]`;
   if (v instanceof Set) return `{${[...v].map((x) => show(x)).join(', ')}}`;
   if (v instanceof Map) return `{${[...v].map(([a, b]) => `${show(a)}: ${show(b)}`).join(', ')}}`;
@@ -125,6 +140,7 @@ export function printed(v: Val, ty: Ty | undefined, lang: LangId, dp?: number): 
 
 const freeze = (v: Val, heap: Step['heap']): Shot => {
   if (v === null || typeof v !== 'object') return v;
+  if (v instanceof Obj) return `a ${v.cls.name}`;
   if (Array.isArray(v)) return { l: v.map((x) => freeze(x, heap)) };
   if (v instanceof Set) return { set: [...v].map((x) => freeze(x, heap)) };
   if (v instanceof Map) return { m: [...v].map(([a, b]) => [freeze(a, heap), freeze(b, heap)]) };
@@ -157,10 +173,11 @@ export function run(p: Program, name: string, json: unknown[], { record = false,
   const top = fns.get(name)!;
   const given = top.params.map((x, i) => make(structuredClone(json[i]), x.ty));
 
-  const call = (f: Fn, args: Val[]): Val => {
+  const call = (f: Fn, args: Val[], me?: Obj): Val => {
     if (++depth > 200) throw new Stop('It keeps calling itself and never comes back');
     calls++;
     const env = new Map<string, Val>(f.params.map((x, i) => [x.n, args[i]!]));
+    if (me) env.set('this', me);
     try {
       block(f.body, env, f);
       return null;
@@ -170,6 +187,23 @@ export function run(p: Program, name: string, json: unknown[], { record = false,
     } finally {
       depth--;
     }
+  };
+
+  const classes = new Map(p.classes.map((c) => [c.name, c]));
+  const born = (name: string, args: Val[], top: Fn): Obj => {
+    const c = classes.get(name);
+    if (!c || c.face) throw new Stop(`There is no class ${name}`);
+    const o = new Obj(c);
+    for (const k of lineOf(p, name).reverse()) for (const f of k.fields) o.own.set(f.n, f.v ? ev(f.v, new Map(), top) : empty(f.ty));
+    const m = lineOf(p, name).find((k) => k.make)?.make;
+    if (m) call(m, args, o);
+    return o;
+  };
+  const ask = (o: Val, name: string, args: Val[]): Val => {
+    if (o === null) throw new Stop(`Nobody is there to ask for ${name}()`);
+    const f = o instanceof Obj ? wayOf(p, o.cls.name, name) : undefined;
+    if (!f) throw new Stop(`${show(o)} has no ${name}()`);
+    return call(f, args, o as Obj);
   };
 
   const at = (a: Val, i: Val, what: string): number => {
@@ -272,7 +306,25 @@ export function run(p: Program, name: string, json: unknown[], { record = false,
       case 'field': {
         const a = go(e.a);
         if (a === null) throw new Stop(`${label(e.a)} is nil, and nil has no .${e.f}`);
+        if (a instanceof Obj) {
+          if (!a.own.has(e.f)) throw new Stop(`${show(a)} has no ${e.f}`);
+          return a.own.get(e.f)!;
+        }
         return (a as NodeV)[e.f as 'val'];
+      }
+      case 'this':
+        return env.get('this')!;
+      case 'make':
+        return born(e.c, e.args.map(go), f);
+      case 'ask':
+        return ask(go(e.a), e.f, e.args.map(go));
+      case 'up': {
+        const w = lineOf(p, f.of!)
+          .slice(1)
+          .map((c) => c.ways.find((x) => x.name === e.f))
+          .find(Boolean);
+        if (!w) throw new Stop(`Nobody above has ${e.f}()`);
+        return call(w, e.args.map(go), env.get('this') as Obj);
       }
       case 'call': {
         const g = fns.get(e.f);
@@ -282,6 +334,11 @@ export function run(p: Program, name: string, json: unknown[], { record = false,
       case 'fn': {
         const args = e.args.map(go);
         if (e.f === 'code') return (args[0] as string).charCodeAt(0);
+        if (e.f === 'join') return (args[0] as Val[]).join(args[1] as string);
+        if (e.f === 'num') {
+          if (!/^[-+]?\d+$/.test(args[0] as string)) throw new Thrown(`${show(args[0])} is not a number`);
+          return Number(args[0]);
+        }
         const [x, y] = args as number[];
         return e.f === 'abs' ? Math.abs(x!) : Math[e.f](x!, y!);
       }
@@ -292,6 +349,13 @@ export function run(p: Program, name: string, json: unknown[], { record = false,
           const d = go(e.args[1]!);
           return (a as Map<Val, Val>).has(k) ? (a as Map<Val, Val>).get(k)! : d;
         }
+        if (e.m === 'upper') return (a as string).toUpperCase();
+        if (e.m === 'lower') return (a as string).toLowerCase();
+        if (e.m === 'trim') return (a as string).trim();
+        if (e.m === 'has') return (a as string).includes(go(e.args[0]!) as string);
+        if (e.m === 'starts') return (a as string).startsWith(go(e.args[0]!) as string);
+        if (e.m === 'split') return (a as string).split(go(e.args[0]!) as string);
+        if (e.m === 'replace') return (a as string).replaceAll(go(e.args[0]!) as string, go(e.args[1]!) as string);
         if (e.m === 'slice') {
           const [x, y] = e.args.map(go) as number[];
           const len = (a as string).length;
@@ -334,6 +398,7 @@ export function run(p: Program, name: string, json: unknown[], { record = false,
     } else if (to.e === 'field') {
       const a = ev(to.a, env, f);
       if (a === null) throw new Stop(`${label(to.a)} is nil, and nil has no .${to.f}`);
+      if (a instanceof Obj) return void a.own.set(to.f, v);
       (a as NodeV)[to.f as 'val'] = v as number;
     } else throw new Stop('Cannot store anything here');
   };
@@ -452,6 +517,32 @@ export function run(p: Program, name: string, json: unknown[], { record = false,
       case 'return':
         mark(s.id, env, f);
         throw new Return(s.v ? ev(s.v, env, f) : null);
+      case 'super': {
+        mark(s.id, env, f);
+        const m = lineOf(p, f.of!).slice(1).find((c) => c.make)?.make;
+        if (m) call(m, s.args.map((x) => ev(x, env, f)), env.get('this') as Obj);
+        return;
+      }
+      case 'throw':
+        mark(s.id, env, f);
+        throw new Thrown(ev(s.v, env, f) as string);
+      case 'try': {
+        const deep = depth;
+        try {
+          block(s.body, env, f);
+        } catch (x) {
+          // Endless loops are not an error that anybody could catch.
+          if (!(x instanceof Stop) || /never/.test(x.message)) throw x;
+          depth = deep;
+          env.set(s.v, x.message);
+          try {
+            block(s.els, env, f);
+          } finally {
+            env.delete(s.v);
+          }
+        }
+        return;
+      }
       case 'com':
         return;
       case 'print': {

@@ -60,7 +60,7 @@ for (const [i, r] of courses.flatMap((c) => raws(c)).entries()) {
     if (r.lang === 'php') got = run('php', [file]);
     if (r.lang === 'rust') (run('rustc', ['-A', 'warnings', '--edition', '2024', '-o', 'x', file]), (got = run(join(at, 'x'), [])));
     if (r.lang === 'cs') {
-      writeFileSync(join(at, 'cs.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><InvariantGlobalization>true</InvariantGlobalization></PropertyGroup></Project>');
+      writeFileSync(join(at, 'cs.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><InvariantGlobalization>true</InvariantGlobalization><RestoreSources>$(MSBuildProjectDirectory)</RestoreSources></PropertyGroup></Project>');
       run(dotnet, ['build', '-v', 'q', '-o', 'out']);
       got = run(dotnet, ['out/cs.dll']);
     }

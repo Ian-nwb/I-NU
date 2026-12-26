@@ -1,10 +1,10 @@
-import type { AssignOp, BinOp, Expr, Fn, Part, Program, Stmt, Ty } from './ast.ts';
+import type { AssignOp, BinOp, Cls, Expr, Field, Fn, Part, Program, Stmt, TextWay, Ty } from './ast.ts';
 import { check } from './check.ts';
 
 /** One line of a function: a statement without its body, and how deep it stands. The editor works on these. */
 export interface Flat {
   ind: number;
-  s: Stmt | { s: 'else'; id: number } | { s: 'elif'; id: number; c: Expr };
+  s: Stmt | { s: 'else'; id: number } | { s: 'elif'; id: number; c: Expr } | { s: 'catch'; id: number; v: string };
 }
 
 export class CodeError extends Error {
@@ -42,6 +42,9 @@ function tokens(text: string, line: number): Tok[] {
 }
 
 const LEVEL: Record<string, number> = { or: 1, and: 2, '<': 4, '<=': 4, '>': 4, '>=': 4, '==': 4, '!=': 4, in: 4, '|': 5, '^': 6, '&': 7, '<<': 8, '>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10 };
+
+/** What lists, maps and texts can do. Everything else belongs to a class of the program. */
+const WAYS = new Set(['pop', 'top', 'get', 'slice', 'push', 'add', 'remove', 'upper', 'lower', 'trim', 'has', 'split', 'replace', 'starts'] satisfies ('pop' | 'top' | 'get' | 'slice' | 'push' | 'add' | 'remove' | TextWay)[] as string[]);
 
 class Reader {
   at = 0;
@@ -85,7 +88,7 @@ class Reader {
       this.close();
       return { k, of };
     }
-    return { k } as Ty;
+    return /^[A-Z]/.test(k) ? { k: 'obj', n: k } : ({ k } as Ty);
   }
   /** Two closing brackets in a row arrive as one shift. */
   close() {
@@ -153,12 +156,19 @@ class Reader {
     if (t.v === 'true' || t.v === 'false') return { id, e: 'bool', v: t.v === 'true' };
     if (t.v === 'nil') return { id, e: 'nil' };
     if (t.v === 'INF') return { id, e: 'inf' };
+    if (t.v === 'this') return { id, e: 'this' };
+    if (t.v === 'super' && this.try('.')) {
+      const f = this.name();
+      this.eat('(');
+      return { id, e: 'up', f, args: this.list(')') };
+    }
     if (this.try('(')) {
       const args = this.list(')');
       if (t.v === 'dbl' || t.v === 'int') return { id, e: 'cast', to: t.v, a: args[0]! };
-      if (t.v === 'min' || t.v === 'max' || t.v === 'abs' || t.v === 'code') return { id, e: 'fn', f: t.v, args };
+      if (t.v === 'min' || t.v === 'max' || t.v === 'abs' || t.v === 'code' || t.v === 'join' || t.v === 'num') return { id, e: 'fn', f: t.v, args };
       const made: Record<string, 'set' | 'stack' | 'queue' | 'arr' | 'grid' | 'node' | 'tree'> = { set: 'set', stack: 'stack', queue: 'queue', arr: 'arr', grid: 'grid', Node: 'node', Tree: 'tree' };
       if (Object.hasOwn(made, t.v)) return { id, e: 'new', of: made[t.v]!, args };
+      if (/^[A-Z]/.test(t.v)) return { id, e: 'make', c: t.v, args };
       return { id, e: 'call', f: t.v, args };
     }
     return { id, e: 'var', n: t.v };
@@ -172,7 +182,7 @@ class Reader {
       } else if (this.try('.')) {
         const n = this.name();
         if (n === 'len') a = { id: freshId(), e: 'len', a };
-        else if (this.try('(')) a = { id: freshId(), e: 'meth', a, m: n as 'pop', args: this.list(')') };
+        else if (this.try('(')) a = WAYS.has(n) ? { id: freshId(), e: 'meth', a, m: n as 'pop', args: this.list(')') } : { id: freshId(), e: 'ask', a, f: n, args: this.list(')') };
         else a = { id: freshId(), e: 'field', a, f: n };
       } else return a;
     }
@@ -221,6 +231,13 @@ function statement(r: Reader): Flat['s'] {
     return { id, s: 'range', v, from, to, incl, down, step, body: [], opId: freshId() };
   }
   if (r.try('return')) return { id, s: 'return', v: r.peek() ? r.expr() : null };
+  if (r.try('throw')) return { id, s: 'throw', v: r.expr() };
+  if (r.try('try')) return { id, s: 'try', body: [], v: 'e', els: [], elsId: 0 };
+  if (r.try('catch')) return { id, s: 'catch', v: r.peek() ? r.name() : 'e' };
+  if (r.peek('super') && r.toks[r.at + 1]?.v === '(') {
+    r.at += 2;
+    return { id, s: 'super', args: r.list(')') };
+  }
   if (r.try('break')) return { id, s: 'break' };
   if (r.try('continue')) return { id, s: 'continue' };
   if (r.try('swap')) {
@@ -240,7 +257,7 @@ function statement(r: Reader): Flat['s'] {
     }
   }
   if (to.e === 'meth') return { id, s: 'do', a: to.a, m: to.m as 'push', args: to.args };
-  if (to.e === 'call') return { id, s: 'do', a: to, m: 'call', args: [] };
+  if (to.e === 'call' || to.e === 'ask' || to.e === 'up') return { id, s: 'do', a: to, m: 'call', args: [] };
   throw new CodeError('This line does nothing', r.line);
 }
 
@@ -286,7 +303,7 @@ export function parseFlat(source: string): FlatFn[] {
 }
 
 /** A line that opens a block. */
-export const opens = (f: Flat): boolean => ['if', 'elif', 'else', 'while', 'range', 'each'].includes(f.s.s);
+export const opens = (f: Flat): boolean => ['if', 'elif', 'else', 'while', 'range', 'each', 'try', 'catch'].includes(f.s.s);
 
 /** Puts lines back together into a function. Says what is wrong with them if they do not fit. */
 export function build(f: FlatFn): Fn {
@@ -301,12 +318,20 @@ export function build(f: FlatFn): Fn {
       const here = at++;
       const { s } = line;
       if (s.s === 'else' || s.s === 'elif') throw new CodeError('This else has no if right above it', here);
+      if (s.s === 'catch') throw new CodeError('This catch has no try right above it', here);
       const inner = () => {
         const body = block(ind + 1);
         if (!body.length) throw new CodeError('There is nothing inside this block', here);
         return body;
       };
-      if (s.s === 'while' || s.s === 'range' || s.s === 'each') out.push({ ...s, body: inner() });
+      if (s.s === 'try') {
+        const body = inner();
+        const c = lines[at];
+        if (c?.ind !== ind || c.s.s !== 'catch') throw new CodeError('This try has no catch below it', here);
+        at++;
+        const els = block(ind + 1);
+        out.push({ ...s, body, v: c.s.v, els, elsId: c.s.id });
+      } else if (s.s === 'while' || s.s === 'range' || s.s === 'each') out.push({ ...s, body: inner() });
       else if (s.s === 'if') {
         const top = { ...s, then: inner(), els: [] as Stmt[], elsId: 0, elif: false };
         out.push(top);
@@ -337,7 +362,44 @@ export function build(f: FlatFn): Fn {
   return { name: f.name, id: f.id, params: f.params, ret: f.ret, body };
 }
 
-export const parse = (source: string): Program => ({ fns: parseFlat(source).map(build) });
+/** The head of a class: class Scholar(Student) is Payable */
+function classOf(block: string[]): Cls {
+  const head = block[0]!.match(/^(class|interface) (\w+)(?:\((\w+)\))?(?: is ([\w, ]+))?$/);
+  if (!head) throw new CodeError(`Cannot read: ${block[0]}`, 0);
+  const fields: Field[] = [];
+  const rest: string[] = [];
+  const hidden = new Set<string>();
+  for (const raw of block.slice(1)) {
+    const l = raw.slice(4);
+    if (/^private fn /.test(l)) (hidden.add(l.match(/^private fn (\w+)/)![1]!), rest.push(l.slice(8)));
+    else if (!l.trim() || l.startsWith(' ') || l.startsWith('fn ')) rest.push(l);
+    else {
+      const own = l.startsWith('private ');
+      const r = new Reader(tokens(own ? l.slice(8) : l, 0), 0);
+      const n = r.name();
+      r.eat(':');
+      const ty = r.type();
+      const v = r.try('=') ? r.expr() : null;
+      fields.push({ n, ty, hidden: own, v, id: freshId() });
+    }
+  }
+  const face = head[1] === 'interface';
+  const ways = parseFlat(rest.join('\n')).map((f): Fn => ({ ...(face ? { name: f.name, id: f.id, params: f.params, ret: f.ret, body: [] } : build(f)), of: head[2], hidden: hidden.has(f.name) }));
+  return { name: head[2]!, id: freshId(), face, base: head[3] ?? null, does: head[4]?.split(/, */) ?? [], fields, make: ways.find((w) => w.name === 'new') ?? null, ways: ways.filter((w) => w.name !== 'new') };
+}
+export function parse(source: string): Program {
+  const classes: Cls[] = [];
+  const rest: string[] = [];
+  let block: string[] | null = null;
+  const shut = () => block && (classes.push(classOf(block)), (block = null));
+  for (const l of source.split('\n')) {
+    if (/^(class|interface) /.test(l)) (shut(), (block = [l]));
+    else if (block && (!l.trim() || l.startsWith(' '))) block.push(l);
+    else (shut(), rest.push(l));
+  }
+  shut();
+  return { fns: parseFlat(rest.join('\n')).map(build), classes };
+}
 
 /** A lesson mostly shows plain lines without any function around them. They become the function `main`. */
 export function program(source: string): Program {
@@ -351,7 +413,7 @@ export function program(source: string): Program {
   const main: string[] = [];
   let inFn = false;
   for (const l of flat) {
-    if (l.startsWith('fn ')) inFn = true;
+    if (/^(fn|class|interface) /.test(l)) inFn = true;
     else if (l.trim() && !l.startsWith(' ')) inFn = false;
     (inFn ? fns : main).push(inFn ? l : `    ${l}`);
   }

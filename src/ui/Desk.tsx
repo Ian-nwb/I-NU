@@ -16,7 +16,7 @@ import { play } from './sound.ts';
 
 export type Counter = 'papers' | 'tor' | 'language' | 'picture' | 'transfer' | 'capstone' | 'settings' | 'about';
 const LIST: [Counter, IconName, string, string][] = [
-  ['tor', 'sheet', 'Transcript of records', 'Your grades, on the scale of NU'],
+  ['tor', 'sheet', 'Transcript of records', 'Your grades, and what is still missing'],
   ['papers', 'medal', 'Certificates and diploma', 'One for every subject, and the big one'],
   ['picture', 'camera', 'New ID picture', 'Camera or 3D character'],
   ['language', 'swap', 'Shift to another language', 'Java today, Go tomorrow'],
@@ -152,7 +152,7 @@ function Tor({ onClose }: { onClose: () => void }) {
             )}
           </tbody>
         </table>
-        <h3>How NU counts</h3>
+        <h3>How we count</h3>
         <table className="scale">
           <tbody>
             {SCALE.map(([from, p, name], i) => (
@@ -402,7 +402,7 @@ function About({ onClose }: { onClose: () => void }) {
         </p>
         <p>The music and every sound were made for this app. The hymn has no words, because nobody would know them.</p>
         <h3>The small print</h3>
-        <p>This is a parody. It is not connected with National University, the Polytechnic University of the Philippines, or any other school. All professors and students are invented. You get no degree here, only the knowledge.</p>
+        <p>This is a parody. It is not connected with any real school. All professors and students are invented. You get no degree here, only the knowledge.</p>
         <p>It works without the internet. Nothing you do here leaves your device, and neither does your photo.</p>
         <p className="small">Version {VERSION}. Fonts: Besley, Atkinson Hyperlegible and Kalam, SIL Open Font License.</p>
       </section>

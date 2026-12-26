@@ -48,7 +48,7 @@ describe.each(TAUGHT.map((c) => [c.id, c] as const))('A whole term of %s', (_, C
     expect(getSave().open[first]).toBeUndefined();
     expect(courseOf(quiz)).toBe(COURSE);
   });
-  test('the grades of National University', () => {
+  test('grades go from 4.0 down to R', () => {
     const table = { 100: '4.0', 96: '4.0', 95: '3.5', 90: '3.5', 89: '3.0', 84: '3.0', 83: '2.5', 78: '2.5', 77: '2.0', 72: '2.0', 71: '1.5', 66: '1.5', 65: '1.0', 60: '1.0', 59: 'R', 0: 'R' };
     for (const [p, g] of Object.entries(table)) expect(points(Number(p)), p).toBe(g);
     for (let p = 0; p <= 100; p++) expect(points(p) !== 'R', String(p)).toBe(p >= PASS);

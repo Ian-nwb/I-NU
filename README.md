@@ -1,6 +1,6 @@
 # Ian-nwb University
 
-**Why pay for college?** The whole BSIT-MWA experience for 0 pesos: enrollment, a bad ID picture, professors, labs, quizzes on a fourth sheet, exams on yellow pad, and a transcript that counts up and down at the same time. The jokes are a parody. The lessons are real.
+**Why pay for college?** The whole BSIT-MWA experience for 0 pesos: enrollment, a bad ID picture, professors, labs, quizzes on a fourth sheet, exams on yellow pad, and a graduation on a stage. The jokes are a parody. The lessons are real.
 
 An app for Android that also runs in the browser. It works completely offline and does not even ask for the internet permission. No account, no ads, no tracking.
 
@@ -16,8 +16,9 @@ An app for Android that also runs in the browser. It works completely offline an
 | **Your ID** | With the camera of your phone, or a character that you build in 3D |
 | **Your language** | Java by default. Or Python, TypeScript, C#, Go, PHP, Rust. Every note, task and exam changes with it, also later |
 | **Classes** | Notes first, then questions, code to complete, code to repair. The app runs the code and shows what it prints |
-| **Labs, quizzes, exams, a project** | New questions with every try. The best one counts, 75% passes |
+| **Labs, quizzes, exams, a project** | New questions with every try. The best one counts, 60% passes |
 | **A campus** | Four floors, four years, a guard, a cat, and what happens between the classes |
+| **Certificates and a diploma** | One for every subject that you pass, and the big one at the end, as a picture that you can save and share |
 | **The registrar** | Transcript, new ID picture, shifting, and a transfer code that carries your progress between phone and browser |
 
 ### Open now
@@ -72,6 +73,6 @@ The first option in the double brackets is the right one. The tests run every ot
 
 ## The small print
 
-A parody. Not connected with National University, the Polytechnic University of the Philippines, or any other school. All professors and students are invented, and the crest is our own. You get no degree here, only the knowledge.
+A parody. Not connected with any real school. All professors and students are invented, and the crest is our own. The certificates and the diploma say so themselves: they are not academic credentials.
 
-Fonts: Besley and Atkinson Hyperlegible, SIL Open Font License.
+Fonts: Besley, Atkinson Hyperlegible and Kalam, SIL Open Font License. The music and all sounds were made for this app.

@@ -1,4 +1,4 @@
-/** Marks, unlocking, and the grades of National University. Pure functions, so the tests can play a whole term. */
+/** Marks, unlocking, and grades. Pure functions, so the tests can play a whole term. */
 import type { Course, Item } from '../content/types.ts';
 import type { Mark, Save } from './save.ts';
 
@@ -48,7 +48,7 @@ export function grade(s: State, c: Course): Grade {
   return { parts, soFar, final: parts.every((p) => p.done === p.of) ? soFar : null };
 }
 
-/** The scale of National University: from, points, and what it is called. Below 60 the subject has to be repeated. */
+/** The scale: from, points, and what it is called. Below 60 the subject has to be repeated. */
 export const SCALE: [from: number, points: string, name: string][] = [
   [96, '4.0', 'Excellent'],
   [90, '3.5', 'Very good'],

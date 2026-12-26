@@ -1,8 +1,8 @@
 /** The picture for the ID: the camera of the phone, or a character that you build yourself. */
 import { useEffect, useRef, useState } from 'react';
-import { EXTRAS, FACES, HAIR_COLORS, LEGS, randomLook, SKINS, STYLES, TOPS, WEARS } from '../three/looks.ts';
+import { BOTTOMS, BRINGS, EXTRAS, FACES, HAIR_COLORS, LEGS, randomLook, SHOES, SKINS, STYLES, TOPS, WEARS } from '../three/looks.ts';
 import type { Look } from '../three/person.ts';
-import { Turntable } from '../three/studio.ts';
+import { portrait, Turntable } from '../three/studio.ts';
 import { Button, Icon, Says } from './bits.tsx';
 import { play } from './sound.ts';
 
@@ -197,7 +197,55 @@ export function Booth({ onDone, onMaker }: { onDone: (photo: string) => void; on
   );
 }
 
-const TABS = ['Skin', 'Hair', 'Face', 'Clothes', 'Extras'] as const;
+/** Pictures of all choices, one per frame, so that nothing gets stuck while they are drawn. */
+const line: (() => void)[] = [];
+let busy = false;
+const draw = (f: () => void) => {
+  line.push(f);
+  if (busy) return;
+  busy = true;
+  const step = () => {
+    line.shift()?.();
+    if (line.length) requestAnimationFrame(step);
+    else busy = false;
+  };
+  requestAnimationFrame(step);
+};
+type Shot = { close: number; y: number; turn: number };
+const HEAD: Shot = { close: 1.28, y: 0.14, turn: 0.32 };
+const CHEST: Shot = { close: 0.98, y: -0.28, turn: 0.22 };
+const WHOLE: Shot = { close: 0.62, y: -0.52, turn: 0.3 };
+const FEET: Shot = { close: 1.15, y: -0.98, turn: 0.5 };
+function Thumb({ look, shot, name, on, pick }: { look: Look; shot: Shot; name: string; on: boolean; pick: () => void }) {
+  const [src, setSrc] = useState('');
+  const ref = useRef<HTMLButtonElement>(null);
+  const key = JSON.stringify(look);
+  useEffect(() => {
+    let gone = false;
+    const o = new IntersectionObserver(([e]) => {
+      if (!e?.isIntersecting) return;
+      o.disconnect();
+      draw(() => !gone && setSrc(portrait(look, { w: 150, h: 150, ...shot })));
+    });
+    o.observe(ref.current!);
+    return () => ((gone = true), o.disconnect());
+  }, [key]);
+  return (
+    <button ref={ref} type="button" className={`thumb${on ? ' on' : ''}`} aria-pressed={on} onClick={() => (play('tap'), pick())}>
+      <span>{src && <img src={src} alt="" />}</span>
+      {name}
+    </button>
+  );
+}
+const Thumbs = <T extends string | number>({ list, look, wear, shot, on, pick, name }: { list: [T, string][]; look: Look; wear: (x: T) => Partial<Look>; shot: Shot; on: (x: T) => boolean; pick: (x: T) => void; name: string }) => (
+  <div className="thumbs" role="group" aria-label={name}>
+    {list.map(([id, label]) => (
+      <Thumb key={id} name={label} on={on(id)} pick={() => pick(id)} look={{ ...look, ...wear(id) }} shot={shot} />
+    ))}
+  </div>
+);
+
+const TABS = ['Skin', 'Hair', 'Face', 'Clothes', 'Shoes', 'Extras'] as const;
 const Colors = ({ list, on, pick, name }: { list: string[]; on: string; pick: (c: string) => void; name: string }) => (
   <div className="colors" role="radiogroup" aria-label={name}>
     {list.map((c, i) => (
@@ -205,16 +253,6 @@ const Colors = ({ list, on, pick, name }: { list: string[]; on: string; pick: (c
     ))}
   </div>
 );
-const Words = <T extends string | number>({ list, on, pick, name }: { list: [T, string][]; on: (x: T) => boolean; pick: (x: T) => void; name: string }) => (
-  <div className="words" role="group" aria-label={name}>
-    {list.map(([id, label]) => (
-      <button key={id} type="button" className={`chip${on(id) ? ' on' : ''}`} aria-pressed={on(id)} onClick={() => (play('tap'), pick(id))}>
-        {label}
-      </button>
-    ))}
-  </div>
-);
-
 export function Maker({ look, onLook, onDone, label = 'That is me' }: { look: Look; onLook: (l: Look) => void; onDone: () => void; label?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const table = useRef<Turntable | null>(null);
@@ -254,19 +292,25 @@ export function Maker({ look, onLook, onDone, label = 'That is me' }: { look: Lo
         {tab === 'Skin' && <Colors name="Skin" list={SKINS} on={look.skin} pick={(skin) => set({ skin })} />}
         {tab === 'Hair' && (
           <>
-            <Words name="Hair style" list={STYLES} on={(x) => look.style === x} pick={(style) => set({ style })} />
             <Colors name="Hair color" list={HAIR_COLORS} on={look.hair} pick={(hair) => set({ hair })} />
+            <Thumbs name="Hair style" list={STYLES} look={{ ...look, extra: [], face: 3 }} wear={(style) => ({ style })} shot={HEAD} on={(x) => look.style === x} pick={(style) => set({ style })} />
           </>
         )}
-        {tab === 'Face' && <Words name="Face" list={FACES} on={(x) => look.face === x} pick={(face) => set({ face })} />}
+        {tab === 'Face' && <Thumbs name="Face" list={FACES} look={{ ...look, extra: [] }} wear={(face) => ({ face })} shot={HEAD} on={(x) => look.face === x} pick={(face) => set({ face })} />}
         {tab === 'Clothes' && (
           <>
-            <Words name="Clothes" list={WEARS} on={(x) => look.wear === x} pick={(wear) => set({ wear })} />
             <Colors name="Top" list={TOPS} on={look.top} pick={(top) => set({ top })} />
-            <Colors name="Pants" list={LEGS} on={look.legs} pick={(legs) => set({ legs })} />
+            <Thumbs name="Clothes" list={WEARS} look={{ ...look, extra: [] }} wear={(wear) => ({ wear, ...BRINGS[wear] })} shot={CHEST} on={(x) => look.wear === x} pick={(wear) => set({ wear, ...BRINGS[wear] })} />
           </>
         )}
-        {tab === 'Extras' && <Words name="Extras" list={EXTRAS} on={(x) => look.extra.includes(x)} pick={(x) => set({ extra: look.extra.includes(x) ? look.extra.filter((y) => y !== x) : [...look.extra, x] })} />}
+        {tab === 'Shoes' && (
+          <>
+            <Colors name="Pants" list={LEGS} on={look.legs} pick={(legs) => set({ legs })} />
+            <Thumbs name="Pants or skirt" list={BOTTOMS} look={{ ...look, extra: [], ...(look.wear === 'dress' || look.wear === 'terno' ? { wear: 'shirt' as const } : {}) }} wear={(bottom) => ({ bottom })} shot={WHOLE} on={(x) => (look.bottom ?? 'long') === x} pick={(bottom) => set({ bottom, ...(look.wear === 'dress' || look.wear === 'terno' ? { wear: 'blouse' as const, ...BRINGS.blouse } : {}) })} />
+            <Thumbs name="Shoes" list={SHOES} look={{ ...look, extra: [], bottom: look.bottom ?? 'long' }} wear={(shoes) => ({ shoes })} shot={FEET} on={(x) => (look.shoes ?? 'black') === x} pick={(shoes) => set({ shoes })} />
+          </>
+        )}
+        {tab === 'Extras' && <Thumbs name="Extras" list={EXTRAS} look={{ ...look, extra: [] }} wear={(x) => ({ extra: [x] })} shot={{ ...CHEST, y: 0, close: 0.95 }} on={(x) => look.extra.includes(x)} pick={(x) => set({ extra: look.extra.includes(x) ? look.extra.filter((y) => y !== x) : [...look.extra, x] })} />}
       </div>
       <Button wide icon="check" onClick={onDone}>
         {label}
