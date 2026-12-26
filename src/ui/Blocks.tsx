@@ -222,6 +222,13 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
             );
           case 'graph':
             return <Graph key={i} nodes={b.nodes} edges={b.edges} cap={b.cap} />;
+          case 'draw':
+            return (
+              <figure key={i} className="draw">
+                <svg viewBox={`0 0 ${b.w} ${b.h}`} role="img" aria-label={b.cap ?? 'A drawing'} dangerouslySetInnerHTML={{ __html: b.svg }} />
+                {b.cap && <figcaption>{b.cap}</figcaption>}
+              </figure>
+            );
           case 'flow':
             return (
               <figure key={i} className="flow">

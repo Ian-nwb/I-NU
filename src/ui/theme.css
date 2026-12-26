@@ -34,6 +34,8 @@
 }
 
 :root {
+  --draw-blue: #2f57c4;
+  --draw-red: #b3223a;
   --blue: #23408f;
   --blue-2: #1b3376;
   --maroon: #7a1526;
@@ -79,6 +81,8 @@
   color-scheme: light;
 }
 :root[data-theme='night'] {
+  --draw-blue: #4a74e8;
+  --draw-red: #d9455e;
   --blue: #1f3473;
   --blue-2: #17285b;
   --maroon: #5c1220;
@@ -1384,6 +1388,96 @@ code {
 .graph figcaption {
   font-size: 0.92rem;
   color: var(--ink-2);
+}
+
+/* Charts, curves and circles, in the colors of the theme. */
+.draw {
+  display: grid;
+  gap: 0.4rem;
+}
+.draw svg {
+  display: block;
+  width: 100%;
+  max-width: 27rem;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+.draw figcaption {
+  font-size: 0.92rem;
+  color: var(--ink-2);
+}
+.draw text {
+  font: 500 12px var(--text);
+  fill: var(--ink-2);
+}
+.draw text.b {
+  font-weight: 750;
+  fill: var(--ink);
+}
+.draw text.w {
+  font-weight: 700;
+  fill: #fff;
+}
+.draw text.d {
+  font-weight: 750;
+  fill: var(--gold-ink);
+}
+.draw .a {
+  fill: var(--draw-blue);
+}
+.draw .r {
+  fill: var(--draw-red);
+}
+.draw .g {
+  fill: var(--gold);
+}
+.draw .k {
+  fill: var(--ink-2);
+}
+.draw .s {
+  fill: var(--hole);
+}
+.draw .p {
+  fill: var(--paper);
+}
+.draw .edge {
+  stroke: var(--ink-2);
+  stroke-width: 2;
+}
+.draw .l {
+  stroke: var(--ink-2);
+  stroke-width: 2;
+}
+.draw .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.draw .n {
+  fill: none;
+}
+.draw .ca,
+.draw .cr,
+.draw .cg,
+.draw .ck {
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.draw .ca {
+  stroke: var(--draw-blue);
+}
+.draw .cr {
+  stroke: var(--draw-red);
+}
+.draw .cg {
+  stroke: var(--gold-2);
+}
+.draw .ck {
+  stroke: var(--ink-2);
+}
+.draw .dash {
+  stroke-dasharray: 6 6;
 }
 
 /* -------------------------------------------------------------- code */

@@ -126,7 +126,10 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
   };
 
   const box = (x: Ty): string => ({ int: 'Integer', dbl: 'Double', bool: 'Boolean', char: 'Character', str: 'String' })[x.k as string] ?? ty(x);
+  /** Python reads a class from top to bottom. Inside of it, its own name does not exist yet, so it goes into quotes. */
+  let unfinished = '';
   const ty = (x: Ty): string => {
+    if (x.k === 'obj' && lang === 'py' && x.n === unfinished) return `"${x.n}"`;
     if (x.k === 'obj') {
       if (lang === 'go') return faces.has(x.n) ? x.n : `*${x.n}`;
       if (lang === 'rust') return faces.has(x.n) ? `Box<dyn ${x.n}>` : x.n;
@@ -288,7 +291,9 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
         if (lang === 'go') return [fnc(`New${e.c}`, e.id), ...paren(join(args))];
         if (lang === 'rust') return [typ(e.c, e.id), p('::'), fnc('new'), ...paren(join(args))];
         if (lang === 'py') return [typ(e.c, e.id), ...paren(join(args))];
-        return [kw('new '), typ(e.c, e.id), ...paren(join(args))];
+        const made = [kw('new '), typ(e.c, e.id), ...paren(join(args))];
+        // Before version 8.4, PHP needs brackets around a new object to call something on it.
+        return lang === 'php' && min >= 12 ? paren(made) : made;
       }
       case 'ask': {
         const cls = e.a.ty?.k === 'obj' ? e.a.ty.n : '';
@@ -1288,6 +1293,11 @@ export function print(prog: Program, lang: LangId, known?: Info, { whole = false
   };
 
   const classOf = (c: Class) => {
+    unfinished = c.name;
+    classBody(c);
+    unfinished = '';
+  };
+  const classBody = (c: Class) => {
     if (c.face) return interfaceOf(c);
     const make: Fn = c.make ?? { name: 'new', params: [], ret: { k: 'void' }, body: [], id: c.id, of: c.name };
     const wayHead = (w: Fn): Tok[] => {

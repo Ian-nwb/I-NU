@@ -23,14 +23,16 @@ An app for Android that also runs in the browser. It works completely offline an
 
 ### Open now
 
-| Subject | What is in it |
-| --- | --- |
-| **Fundamentals of Programming** | 12 classes, 4 labs, 3 quizzes, a midterm, a project and a final exam, in seven languages |
-| **Introduction to Computing** | 11 classes, 2 labs, 2 quizzes, a midterm and a final exam |
-| **Hardware, Software and Peripheral Installation** | 11 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
-| **Intermediate Programming** | 12 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam, in seven languages |
+| Year | Subject | What is in it |
+| --- | --- | --- |
+| 1 | **Fundamentals of Programming** | 12 classes, 4 labs, 3 quizzes, a midterm, a project and a final exam, in seven languages |
+| 1 | **Introduction to Computing** | 11 classes, 2 labs, 2 quizzes, a midterm and a final exam |
+| 1 | **Hardware, Software and Peripheral Installation** | 11 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 1 | **Intermediate Programming** | 12 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam, in seven languages |
+| 1 | **Discrete Structures 1** | 13 classes, 2 labs, 2 quizzes, a midterm and a final exam |
+| 1 | **Object-Oriented Programming** | 13 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam, in seven languages |
 
-The other 28 subjects are on the campus already, with syllabus and professor, and open one after the other. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
+The other 26 subjects are on the campus already, with syllabus and professor, and open one after the other. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
 
 ## Install it
 

@@ -26,6 +26,8 @@ export type Block =
   | { b: 'try'; kind: 'sql' | 'js' | 'html'; code: string; db?: string; task: string }
   /** A web page: the code, and next to it what the browser makes of it. */
   | { b: 'web'; html: string; css?: string; js?: string; h?: number; only?: boolean }
+  /** A drawing: charts, curves, circles. See draw.ts. */
+  | { b: 'draw'; w: number; h: number; svg: string; cap?: string }
   /** Boxes and lines: networks, classes, tables, systems. Places are columns and rows, starting at 0. */
   | { b: 'graph'; nodes: Dot[]; edges: Edge[]; cap?: string };
 
@@ -197,7 +199,7 @@ function fixed<T>(x: T): T {
   if (Array.isArray(x)) return x.map(fixed) as T;
   if (typeof x === 'function') return ((...a: unknown[]) => fixed((x as (...a: unknown[]) => unknown)(...a))) as T;
   if (!x || typeof x !== 'object') return x;
-  return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['code', 'src', 'html', 'css', 'js'].includes(k) || (k === 'q' && 'db' in x && 'b' in x) ? v : fixed(v)])) as T;
+  return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['code', 'src', 'html', 'css', 'js', 'svg'].includes(k) || (k === 'q' && 'db' in x && 'b' in x) ? v : fixed(v)])) as T;
 }
 
 /**
