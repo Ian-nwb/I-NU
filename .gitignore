@@ -6,4 +6,4 @@ android
 coverage
 *.apk
 phone
-look
+/look
