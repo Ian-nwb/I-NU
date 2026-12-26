@@ -1,0 +1,92 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { say } from '../content/words.ts';
+import { useSave } from '../state/save.ts';
+import { inuSvg, shieldSvg, type Mood } from './crest.ts';
+import { play } from './sound.ts';
+
+const PATHS = {
+  back: 'M15 5l-7 7 7 7',
+  close: 'M6 6l12 12M18 6L6 18',
+  next: 'M9 5l7 7-7 7',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  campus: 'M4 21V9l8-5 8 5v12M4 21h16M9 21v-5h6v5M9 11h.01M15 11h.01',
+  book: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6',
+  notes: 'M6 3h12v18H6zM10 8h5M10 12h5M10 16h3M6 7H4M6 12H4M6 17H4',
+  id: 'M4 6h16v13H4zM10 3h4v3h-4zM8.5 13.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 16.5c.6-1.6 4.4-1.6 5 0M14 11h4M14 14.5h4',
+  camera: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 16.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z',
+  person: 'M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1-5 14-5 15 0',
+  dice: 'M5 5h14v14H5zM9 9h.01M15 15h.01M15 9h.01M9 15h.01M12 12h.01',
+  copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
+  play: 'M8 5l11 7-11 7z',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L21 21',
+  out: 'M14 4h6v6M20 4l-9 9M17 14v6H4V7h6',
+  swap: 'M5 8h13l-3-3M19 16H6l3 3',
+  chat: 'M4 5h16v11H10l-5 4v-4H4z',
+  gear: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2',
+  sheet: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7',
+  flask: 'M9 3h6M10 3v6l-5 10a1.5 1.5 0 0 0 1.4 2h11.2A1.5 1.5 0 0 0 19 19L14 9V3M7.5 15h9',
+  turn: 'M5 12a7 7 0 1 1 2.2 5M5 12l-2-2.5M5 12l2.8-1.8',
+} as const;
+export type IconName = keyof typeof PATHS;
+export const Icon = ({ n, s = 22 }: { n: IconName; s?: number }) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={PATHS[n]} />
+  </svg>
+);
+
+type Kind = 'main' | 'plain' | 'quiet' | 'blue';
+export const Button = ({ kind = 'main', icon, wide, children, onClick, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: Kind; icon?: IconName; wide?: boolean }) => (
+  <button
+    type="button"
+    className={`btn ${kind}${wide ? ' wide' : ''}${className ? ` ${className}` : ''}`}
+    onClick={(e) => {
+      play('tap');
+      onClick?.(e);
+    }}
+    {...rest}
+  >
+    {icon && <Icon n={icon} s={20} />}
+    {children}
+  </button>
+);
+
+/** **bold** and `code`, with the words of the language put in. */
+export function Rich({ t }: { t: string }) {
+  const { lang } = useSave();
+  return <>{rich(say(t, lang))}</>;
+}
+function rich(t: string): ReactNode[] {
+  return t.split(/(\*\*.+?\*\*|`[^`]+`)/g).map((x, i) => (x.startsWith('**') ? <strong key={i}>{rich(x.slice(2, -2))}</strong> : x.startsWith('`') && x.length > 1 ? <code key={i}>{breaks(x.slice(1, -1))}</code> : x));
+}
+/** Code in a sentence may break after a dot or a bracket, before it breaks in the middle of a word. */
+const breaks = (t: string): ReactNode[] => t.split(/(?<=[.(,/])/).flatMap((x, i) => (i ? [<wbr key={i} />, x] : [x]));
+
+export const Inu = ({ mood = 'happy', cap, size = 56 }: { mood?: Mood; cap?: boolean; size?: number }) => <span className="inu" style={{ width: size }} dangerouslySetInnerHTML={{ __html: inuSvg(mood, cap) }} />;
+export const Shield = ({ size = 40 }: { size?: number }) => <span className="shield" style={{ width: size }} dangerouslySetInnerHTML={{ __html: shieldSvg(size) }} />;
+
+/** The dog says something. */
+export const Says = ({ mood, children }: { mood?: Mood; children: ReactNode }) => (
+  <div className="says">
+    <Inu mood={mood} />
+    <div className="bubble">{children}</div>
+  </div>
+);
+export const Bar = ({ title, onBack, right, icon = 'back' }: { title: ReactNode; onBack?: () => void; right?: ReactNode; icon?: 'back' | 'close' }) => (
+  <header className="bar">
+    {onBack ? (
+      <button type="button" className="ib" onClick={onBack} aria-label={icon === 'back' ? 'Back' : 'Close'}>
+        <Icon n={icon} s={24} />
+      </button>
+    ) : (
+      <Shield size={30} />
+    )}
+    <h1>{title}</h1>
+    {right}
+  </header>
+);
+export const Meter = ({ v, label }: { v: number; label: string }) => (
+  <div className="meter" role="img" aria-label={`${label}: ${Math.round(v)} percent`}>
+    <i style={{ width: `${v}%` }} />
+  </div>
+);

@@ -1,0 +1,252 @@
+/** The picture for the ID: the camera of the phone, or a character that you build yourself. */
+import { useEffect, useRef, useState } from 'react';
+import { EXTRAS, FACES, HAIR_COLORS, LEGS, randomLook, SKINS, STYLES, TOPS, WEARS } from '../three/looks.ts';
+import type { Look } from '../three/person.ts';
+import { Turntable } from '../three/studio.ts';
+import { Button, Icon, Says } from './bits.tsx';
+import { play } from './sound.ts';
+
+const W = 480;
+const H = 600;
+type Source = HTMLVideoElement | HTMLImageElement;
+
+/** Cuts the middle out in the format of the ID. The registrar's own camera is, let us say, older. */
+function develop(src: Source, sw: number, sh: number, old: boolean): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  const k = Math.max(W / sw, H / sh);
+  if (old) ctx.filter = 'brightness(1.22) contrast(1.3) saturate(0.65) blur(0.8px)';
+  ctx.drawImage(src, (W - sw * k) / 2, (H - sh * k) / 2, sw * k, sh * k);
+  if (old) {
+    ctx.filter = 'none';
+    const g = ctx.createRadialGradient(W / 2, H * 0.36, 40, W / 2, H * 0.36, H * 0.7);
+    g.addColorStop(0, '#ffffff66');
+    g.addColorStop(1, '#ffffff00');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+  return canvas.toDataURL('image/jpeg', 0.82);
+}
+
+export function Booth({ onDone, onMaker }: { onDone: (photo: string) => void; onMaker: () => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const shot = useRef<HTMLCanvasElement | null>(null);
+  const [state, setState] = useState<'wait' | 'live' | 'count' | 'taken' | 'no'>('wait');
+  const [n, setN] = useState(3);
+  const [tries, setTries] = useState(0);
+  const [old, setOld] = useState(false);
+  const [photo, setPhoto] = useState('');
+  const [flash, setFlash] = useState(false);
+  const raw = useRef<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    let gone = false;
+    const media = navigator.mediaDevices as MediaDevices | undefined;
+    if (!media?.getUserMedia) setState('no');
+    else
+      media
+        .getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false })
+        .then((s) => {
+          stream = s;
+          if (gone) return s.getTracks().forEach((t) => t.stop());
+          if (video.current) video.current.srcObject = s;
+          setState('live');
+        })
+        .catch(() => setState('no'));
+    return () => {
+      gone = true;
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  const take = () => {
+    const v = video.current;
+    if (!v?.videoWidth) return;
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    c.getContext('2d')!.drawImage(v, 0, 0);
+    shot.current = c;
+    const img = new Image();
+    img.onload = () => {
+      raw.current = img;
+      setPhoto(develop(img, img.naturalWidth, img.naturalHeight, old));
+      setState('taken');
+    };
+    img.src = c.toDataURL('image/jpeg', 0.92);
+    play('click');
+    setFlash(true);
+    setTimeout(() => setFlash(false), 220);
+    setTries((x) => x + 1);
+  };
+  const count = () => {
+    setState('count');
+    setN(3);
+    // Like every school photographer: the first time, nobody gets to one.
+    const early = tries === 0;
+    setTimeout(() => setN(2), 800);
+    if (early) return void setTimeout(take, 1350);
+    setTimeout(() => setN(1), 1600);
+    setTimeout(take, 2400);
+  };
+  const upload = (f: File | undefined) => {
+    if (!f) return;
+    const img = new Image();
+    img.onload = () => {
+      raw.current = img;
+      setPhoto(develop(img, img.naturalWidth, img.naturalHeight, old));
+      setState('taken');
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(f);
+  };
+  const quality = (on: boolean) => {
+    setOld(on);
+    if (raw.current) setPhoto(develop(raw.current, raw.current.naturalWidth, raw.current.naturalHeight, on));
+  };
+
+  return (
+    <div className="booth">
+      <div className={`frame ${state}`}>
+        <video ref={video} autoPlay playsInline muted hidden={state === 'taken' || state === 'no'} />
+        {state === 'taken' && <img src={photo} alt="Your ID picture" />}
+        {(state === 'live' || state === 'count') && <div className="oval" />}
+        {state === 'count' && <b className="n">{n}</b>}
+        {state === 'wait' && <p>Asking for the camera…</p>}
+        {state === 'no' && (
+          <div className="nocam">
+            <Icon n="camera" s={40} />
+            <p>No camera. Either there is none, or it is not allowed. You can allow it in the settings of your phone, choose a picture, or build a character.</p>
+          </div>
+        )}
+        {flash && <div className="flash" />}
+      </div>
+      {state === 'taken' && tries === 1 && <Says mood="proud">Three, two, click. It is a tradition.</Says>}
+      {state === 'taken' && (
+        <label className="check">
+          <input type="checkbox" checked={old} onChange={(e) => quality(e.target.checked)} />
+          <span>With the registrar’s camera, from 2009</span>
+        </label>
+      )}
+      <div className="stack">
+        {(state === 'live' || state === 'count') && (
+          <Button wide icon="camera" disabled={state === 'count'} onClick={count}>
+            {state === 'count' ? 'Hold still' : 'Take my picture'}
+          </Button>
+        )}
+        {state === 'taken' && (
+          <>
+            <Button wide icon="check" onClick={() => onDone(photo)}>
+              Print this on my ID
+            </Button>
+            <Button
+              wide
+              kind="plain"
+              icon="turn"
+              onClick={() => {
+                setState(video.current?.srcObject ? 'live' : 'no');
+              }}
+            >
+              Take it again
+            </Button>
+          </>
+        )}
+        {state === 'no' && (
+          <>
+            <label className="btn main wide">
+              <Icon n="camera" s={20} />
+              Choose a picture
+              {/* Without "capture": that would open the camera again, which is just what does not work here. */}
+              <input type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
+            </label>
+            <Button wide kind="plain" icon="person" onClick={onMaker}>
+              Build a character
+            </Button>
+          </>
+        )}
+        <p className="small">The picture stays on this phone. Nobody else ever sees it, unless you show them.</p>
+      </div>
+    </div>
+  );
+}
+
+const TABS = ['Skin', 'Hair', 'Face', 'Clothes', 'Extras'] as const;
+const Colors = ({ list, on, pick, name }: { list: string[]; on: string; pick: (c: string) => void; name: string }) => (
+  <div className="colors" role="radiogroup" aria-label={name}>
+    {list.map((c, i) => (
+      <button key={c} type="button" role="radio" aria-checked={c === on} aria-label={`${name} ${i + 1}`} style={{ background: c }} onClick={() => (play('tap'), pick(c))} />
+    ))}
+  </div>
+);
+const Words = <T extends string | number>({ list, on, pick, name }: { list: [T, string][]; on: (x: T) => boolean; pick: (x: T) => void; name: string }) => (
+  <div className="words" role="group" aria-label={name}>
+    {list.map(([id, label]) => (
+      <button key={id} type="button" className={`chip${on(id) ? ' on' : ''}`} aria-pressed={on(id)} onClick={() => (play('tap'), pick(id))}>
+        {label}
+      </button>
+    ))}
+  </div>
+);
+
+export function Maker({ look, onLook, onDone, label = 'That is me' }: { look: Look; onLook: (l: Look) => void; onDone: () => void; label?: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const table = useRef<Turntable | null>(null);
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Skin');
+  const [flat, setFlat] = useState(false);
+  useEffect(() => {
+    try {
+      table.current = new Turntable(canvas.current!);
+    } catch {
+      return setFlat(true);
+    }
+    return () => (table.current?.dispose(), void (table.current = null));
+  }, []);
+  const first = useRef(true);
+  useEffect(() => {
+    table.current?.show({ ...look, extra: [...look.extra, 'lace'] }, !first.current);
+    first.current = false;
+  }, [look]);
+  const set = (p: Partial<Look>) => onLook({ ...look, ...p });
+  return (
+    <div className="maker">
+      <div className="stage">
+        <canvas ref={canvas} hidden={flat} aria-label="Your character. Drag to turn it." />
+        {flat && <p>This phone cannot draw in 3D. You can still choose, and use the camera for your ID.</p>}
+        <button type="button" className="round" onClick={() => (play('tap'), onLook(randomLook()))} aria-label="Surprise me">
+          <Icon n="dice" />
+        </button>
+      </div>
+      <div className="tabs" role="tablist">
+        {TABS.map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={t === tab} onClick={() => (play('tap'), setTab(t))}>
+            {t}
+          </button>
+        ))}
+      </div>
+      <div className="options3d">
+        {tab === 'Skin' && <Colors name="Skin" list={SKINS} on={look.skin} pick={(skin) => set({ skin })} />}
+        {tab === 'Hair' && (
+          <>
+            <Words name="Hair style" list={STYLES} on={(x) => look.style === x} pick={(style) => set({ style })} />
+            <Colors name="Hair color" list={HAIR_COLORS} on={look.hair} pick={(hair) => set({ hair })} />
+          </>
+        )}
+        {tab === 'Face' && <Words name="Face" list={FACES} on={(x) => look.face === x} pick={(face) => set({ face })} />}
+        {tab === 'Clothes' && (
+          <>
+            <Words name="Clothes" list={WEARS} on={(x) => look.wear === x} pick={(wear) => set({ wear })} />
+            <Colors name="Top" list={TOPS} on={look.top} pick={(top) => set({ top })} />
+            <Colors name="Pants" list={LEGS} on={look.legs} pick={(legs) => set({ legs })} />
+          </>
+        )}
+        {tab === 'Extras' && <Words name="Extras" list={EXTRAS} on={(x) => look.extra.includes(x)} pick={(x) => set({ extra: look.extra.includes(x) ? look.extra.filter((y) => y !== x) : [...look.extra, x] })} />}
+      </div>
+      <Button wide icon="check" onClick={onDone}>
+        {label}
+      </Button>
+    </div>
+  );
+}

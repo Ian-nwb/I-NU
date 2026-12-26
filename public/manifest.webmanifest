@@ -1,0 +1,14 @@
+{
+  "name": "Ian-nwb University",
+  "short_name": "INU",
+  "description": "Why pay for college? A parody of college life with a real BSIT-MWA course inside.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#23408f",
+  "theme_color": "#23408f",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,202 @@
+/**
+ * Installs the finished APK on a virtual phone, takes the internet away, and plays it.
+ * Usage, with a running emulator: node mobile/phone.mjs ian-nwb-university.apk
+ * It has to be an image without Google Play. Only those let a script look into a finished app.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+const { appId } = JSON.parse(readFileSync('capacitor.config.json', 'utf8'));
+const robot = readFileSync(new URL('robot.js', import.meta.url), 'utf8').replace(/;\s*$/, '');
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1e8 });
+const shell = (...a) => {
+  try {
+    return adb('shell', ...a).toString().trim();
+  } catch {
+    return '';
+  }
+};
+/** Everything that went wrong inside of the app. */
+const problems = [];
+const say = (...a) => console.log(...a);
+const must = (ok, what) => {
+  say(ok ? 'ok   ' : 'WRONG', what);
+  if (!ok) problems.push(what);
+};
+
+mkdirSync('phone', { recursive: true });
+const shot = (name) => writeFileSync(`phone/${name}.png`, adb('exec-out', 'screencap', '-p'));
+
+/** Starts the app and connects to the page inside of it. */
+async function open() {
+  say(shell('am', 'start', '-W', '-n', `${appId}/.MainActivity`).split('\n').filter((l) => /Status|LaunchState|TotalTime|Error/.test(l)).join(', '));
+  let page;
+  for (let i = 0; i < 120 && !page; i++) {
+    const pid = shell('pidof', appId);
+    try {
+      adb('forward', 'tcp:9222', `localabstract:webview_devtools_remote_${pid}`);
+      const list = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+      page = list.find((p) => p.type === 'page' && !p.url.startsWith('about:'));
+    } catch {
+      // Not there yet.
+    }
+    if (!page) await wait(500);
+  }
+  if (!page) throw new Error('The app has no page. Did it crash?');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
+  const open = new Map();
+  let n = 0;
+  ws.onmessage = ({ data }) => {
+    const m = JSON.parse(data);
+    if (m.id) return open.get(m.id)?.(m), open.delete(m.id);
+    if (m.method === 'Runtime.exceptionThrown') problems.push(`Error in the app: ${m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text}`);
+    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') problems.push(`In the log of the app: ${m.params.entry.text} ${m.params.entry.url ?? ''}`);
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') problems.push(`In the console of the app: ${m.params.args.map((a) => a.value ?? a.description).join(' ')}`);
+  };
+  const send = (method, params = {}) => new Promise((ok) => (open.set(++n, ok), ws.send(JSON.stringify({ id: n, method, params }))));
+  await send('Runtime.enable');
+  await send('Log.enable');
+  const js = async (code, seconds = 20) => {
+    const late = wait(seconds * 1000).then(() => Promise.reject(new Error(`No answer from the app after ${seconds} seconds. Is it still in front?`)));
+    const r = (await Promise.race([send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true }), late])).result;
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+    return r.result.value;
+  };
+  const until = async (code, what, seconds = 20) => {
+    for (let i = 0; i < seconds * 5; i++) {
+      if (await js(code)) return must(true, what);
+      await wait(200);
+    }
+    shot('wrong');
+    must(false, what);
+  };
+  /** The page may begin below the status bar. A first touch, somewhere harmless, shows by how much. */
+  let above = 0;
+  const measure = async () => {
+    const [x, y] = await js(`[innerWidth, innerHeight].map((n) => Math.round(n * devicePixelRatio * 0.3))`);
+    await js(`addEventListener('pointerdown', (e) => (window.felt = e.clientY * devicePixelRatio), { once: true, capture: true })`);
+    shell('input', 'tap', String(x), String(y));
+    await wait(800);
+    const felt = await js('window.felt ?? -1');
+    must(felt >= 0, `the page feels a finger, and begins ${Math.round((above = felt < 0 ? 0 : y - felt))} pixels below the top`);
+  };
+  /** A real finger, not a click from a script. */
+  const touch = async (selector) => {
+    const at = await js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2].map((n) => n * devicePixelRatio); })()`);
+    if (!at) return must(false, `there is a ${selector} to touch`);
+    shell('input', 'tap', String(Math.round(at[0])), String(Math.round(at[1] + above)));
+    await wait(700);
+  };
+  return { js, until, touch, measure, close: () => ws.close() };
+}
+
+const apk = process.argv[2] ?? 'ian-nwb-university.apk';
+say('Installing', apk);
+adb('install', '-r', apk);
+shell('cmd', 'connectivity', 'airplane-mode', 'enable');
+shell('logcat', '-c');
+
+let app = await open();
+await app.until(`!!document.querySelector('.gate')`, 'the gate is open, without internet', 40);
+await wait(800);
+say(await app.js(`JSON.stringify({ browser: navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0], online: navigator.onLine, screen: [innerWidth, innerHeight, devicePixelRatio].join(' x '), font: document.fonts.check('800 16px "Besley Variable"'), top: getComputedStyle(document.documentElement).getPropertyValue('--safe-area-inset-top') || 'not set' })`));
+shot('1-gate');
+await app.measure();
+await app.touch('.gate .btn.main');
+await app.until(`!!document.querySelector('.field input')`, 'a touch leads to window 1');
+await app.touch('.field input');
+shell('input', 'text', 'Juan%sDela%sCruz');
+await wait(500);
+must((await app.js(`document.querySelector('.field input').value`)) === 'Juan Dela Cruz', 'the keyboard writes the name');
+shell('input', 'keyevent', 'KEYCODE_BACK');
+await wait(900);
+
+/** Presses the button that says this, as soon as it is there. */
+const press = async (label) => {
+  const text = JSON.stringify(label);
+  await app.until(`(() => { const b = [...document.querySelectorAll('button, a.btn')].find((e) => !e.disabled && e.textContent.trim().startsWith(${text})); b?.click(); return !!b; })()`, `“${label}”`);
+  await wait(400);
+};
+await press('To window 2');
+await press('Java it is');
+await press('Start from zero');
+
+// The first picture: Android asks if the app may use the camera, and gets a yes.
+await press('Use the camera');
+await wait(2500);
+const dialog = () => {
+  shell('uiautomator', 'dump', '/sdcard/window.xml');
+  return shell('cat', '/sdcard/window.xml');
+};
+const yes = dialog().match(/permission_allow_foreground_only_button"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+must(!!yes, 'Android asks before the app may use the camera');
+shot('2-camera');
+if (yes) shell('input', 'tap', String((+yes[1] + +yes[3]) / 2), String((+yes[2] + +yes[4]) / 2));
+await app.until(`!!document.querySelector('.frame.live, .frame.no')`, 'then there is a picture, or a way without one', 30);
+if (await app.js(`!!document.querySelector('.frame.live')`)) {
+  await wait(1500);
+  await press('Take my picture');
+  await app.until(`!!document.querySelector('.frame.taken')`, 'the picture is taken');
+  shot('3-picture');
+  await press('Print this on my ID');
+} else {
+  say('      This phone has no camera');
+  await press('Build a character');
+  await wait(1500);
+  shot('3-character');
+  await press('That is me');
+}
+await press('Pay ₱0.00 in full');
+await app.until(`!!document.querySelector('.idcard')`, 'the ID is printed');
+await wait(1800);
+shot('4-id');
+await press('Go to campus');
+await app.until(`!!document.querySelector('.nextup')`, 'the campus is there');
+await wait(2500);
+// Without a graphics card there is a flat dog instead of the building. Both are fine.
+say('      The campus is', (await app.js(`!!document.querySelector('.sky canvas:not([hidden])')`)) ? 'drawn in 3D' : 'flat');
+shot('5-campus');
+
+await app.touch('.nextup .btn');
+await app.until(`!!document.querySelector('.sheet.binder')`, 'a touch opens the first class');
+shot('6-class');
+shell('input', 'keyevent', 'KEYCODE_BACK');
+await wait(800);
+must(await app.js(`!document.querySelector('.sheet.binder')`), 'the back button of the phone closes the class');
+must(shell('dumpsys', 'activity', 'activities').split('\n').some((l) => /ResumedActivity/.test(l) && l.includes(appId)), 'and the app is still open');
+
+const CLASSES = 5;
+for (let i = 0; i < CLASSES; i++) {
+  const title = await app.js(`document.querySelector('.nextup h2').textContent`);
+  await press((await app.js(`document.querySelector('.nextup .btn').textContent`)).trim());
+  const r = await app.js(`(${robot})(80)`, 110);
+  must(r.done, `${title}: ${r.pages} pages, ${r.moves} moves, ${r.seconds} s ${r.text ?? ''}`);
+  if (!r.done) break;
+  await press('Done for now');
+}
+const before = await app.js(`document.querySelector('.nextup h2').textContent`);
+app.close();
+
+say('Killing the app right after the last class, and opening it again at night');
+shell('am', 'force-stop', appId);
+shell('cmd', 'uimode', 'night', 'yes');
+await wait(1000);
+app = await open();
+await app.until(`!!document.querySelector('.nextup')`, 'it starts again, and the student is still enrolled');
+await wait(2500);
+must((await app.js(`document.querySelector('.nextup h2').textContent`)) === before, `it goes on with “${before}”`);
+must(await app.js(`document.documentElement.dataset.theme === 'night'`), 'it notices that it is night');
+shot('7-night');
+app.close();
+
+const crash = shell('logcat', '-d', '-s', 'AndroidRuntime:E', 'chromium:E');
+if (/FATAL EXCEPTION/.test(crash)) problems.push(crash.slice(0, 3000));
+say(crash.split('\n').filter((l) => !l.startsWith('---')).slice(0, 15).join('\n'));
+if (problems.length) {
+  say(`\n${problems.length} problems:\n${[...new Set(problems)].join('\n')}`);
+  process.exit(1);
+}
+say('\nEverything works.');
+process.exit(0);

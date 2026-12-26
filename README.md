@@ -1,0 +1,77 @@
+# Ian-nwb University
+
+**Why pay for college?** The whole BSIT-MWA experience for 0 pesos: enrollment, a bad ID picture, professors, labs, quizzes on a fourth sheet, exams on yellow pad, and a transcript that counts up and down at the same time. The jokes are a parody. The lessons are real.
+
+An app for Android that also runs in the browser. It works completely offline and does not even ask for the internet permission. No account, no ads, no tracking.
+
+![Five screens: the gate, the student ID, the campus, a class about loops, a quiz](docs/screens.webp)
+
+> This game is made by Ian-nwb because the IT industry is dying.
+
+## What is in it
+
+| | |
+| --- | --- |
+| **Enrollment** | Five windows, an entrance exam that lets you skip what you know, and a bill over ₱0.00 |
+| **Your ID** | With the camera of your phone, or a character that you build in 3D |
+| **Your language** | Java by default. Or Python, TypeScript, C#, Go, PHP, Rust. Every note, task and exam changes with it, also later |
+| **Classes** | Notes first, then questions, code to complete, code to repair. The app runs the code and shows what it prints |
+| **Labs, quizzes, exams, a project** | New questions with every try. The best one counts, 75% passes |
+| **A campus** | Four floors, four years, a guard, a cat, and what happens between the classes |
+| **The registrar** | Transcript, new ID picture, shifting, and a transfer code that carries your progress between phone and browser |
+
+### Open now
+
+**Fundamentals of Programming**: 12 classes, 4 labs, 3 quizzes, a midterm, a project and a final exam.
+
+The other 31 subjects are on the campus already, with syllabus and professor, and open one after the other. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
+
+## Install it
+
+1. Open **Actions**, then the newest green run of **Android app**.
+2. Download `ian-nwb-university.apk` at the bottom of the page. You have to be logged in to GitHub for that.
+3. Open the file on your phone and allow the installation.
+
+If you publish a release with a tag such as `v0.1.0`, the APK is attached to it, with a link that everybody can use.
+
+**In the browser:** import the repository in Vercel. Everything is set in `vercel.json`. Progress stays in the local storage of the browser.
+
+## Run it yourself
+
+You need Node 24.
+
+```sh
+npm ci
+npm run dev          # http://localhost:5173
+npm test             # sits every exam, two hundred times
+npm run build        # into dist/
+npm run android      # makes the Android project in android/
+npm run check:code   # compares every program with the real compilers that are on your computer
+```
+
+## How it is built
+
+| Folder | What is in there |
+| --- | --- |
+| `src/content` | Curriculum, classes, exams and scenes, as data |
+| `src/lang` | A small language for the lessons: parser, type check, interpreter, and printers for seven real languages |
+| `src/three` | The campus and its people, drawn with three.js |
+| `src/ui` | React. The crest is in `crest.ts`, the look in `theme.css` |
+| `src/state` | Progress, grades, transfer codes |
+| `mobile` | Icon, permissions and signing for Android, and a robot that plays the finished app on a virtual phone |
+
+**Write a class.** One program is enough for all seven languages:
+
+```ts
+fill('Three of them. The total should be 165.', 'price = 55\nqty = [[3|1]]\ntotal = price [[*|+]] qty\nprint "Total: {total}"', 'Price times how many.')
+```
+
+The first option in the double brackets is the right one. The tests run every other option, and complain if one of them gives the same answer.
+
+**Your own signing key.** Without one, the APK is signed with the public testing key in `mobile/`. For a store or for real updates, make your own and put it into the secrets of the repository: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+## The small print
+
+A parody. Not connected with National University, the Polytechnic University of the Philippines, or any other school. All professors and students are invented, and the crest is our own. You get no degree here, only the knowledge.
+
+Fonts: Besley and Atkinson Hyperlegible, SIL Open Font License.

@@ -1,0 +1,76 @@
+/**
+ * Everything that has to be passed, in the order of the terms.
+ * The professors are invented. Whoever finds a real one in here has had a hard life.
+ */
+export interface Subject {
+  id: string;
+  title: string;
+  year: 1 | 2 | 3 | 4;
+  term: 1 | 2 | 3;
+  /** What it is about, in one sentence. */
+  about: string;
+  /** What you work with. {lang} is the language of the student. */
+  tools: string;
+  topics: string[];
+  prof: string;
+  /** What has to be passed before. */
+  needs: string[];
+  /** The code in it follows the language that the student picked. */
+  own?: boolean;
+  minor?: boolean;
+}
+type Rest = Omit<Subject, 'id' | 'title' | 'year' | 'term'>;
+const s = (year: Subject['year'], term: Subject['term'], id: string, title: string, rest: Rest): Subject => ({ id, title, year, term, ...rest });
+
+export const SUBJECTS: Subject[] = [
+  s(1, 1, 'fop', 'Fundamentals of Programming', { about: 'From “what is a program” to a small store that works.', tools: '{lang}', prof: 'Prof. Semi Colonia', needs: [], own: true, topics: ['Algorithms and flowcharts', 'Printing, comments, errors', 'Variables and types', 'Math, rounding, limits', 'Text and input', 'Decisions', 'Loops', 'Functions and recursion', 'Arrays, searching, sorting', 'A whole program, tested'] }),
+  s(1, 1, 'itc', 'Introduction to Computing', { about: 'What is inside of the box, and how it learned to count.', tools: 'Number systems, a paper computer', prof: 'Ma’am Bitsy Baytan', needs: [], topics: ['History, from the abacus to the phone', 'Binary, octal, hexadecimal', 'How text, pictures and sound become numbers', 'Logic gates', 'CPU, memory, storage', 'Operating systems and software', 'Networks and the internet', 'Jobs in IT, and what they really do'] }),
+
+  s(1, 2, 'hsp', 'Hardware, Software and Peripheral Installation', { about: 'Build a PC, install everything on it, and find out why it does not start.', tools: 'A PC in parts, Windows, Linux, a screwdriver', prof: 'Sir Rammon Bote', needs: ['itc'], topics: ['Parts and what fits together', 'Assembling, step by step', 'BIOS and UEFI', 'Installing Windows and Linux', 'Drivers and updates', 'Printers and other troublemakers', 'Finding a fault', 'Safety, static electricity, waste'] }),
+  s(1, 2, 'ipr', 'Intermediate Programming', { about: 'Bigger programs: files, errors you catch yourself, data that stays.', tools: '{lang}, advanced', prof: 'Ma’am Paramita Arguelles', needs: ['fop'], own: true, topics: ['Tables: two dimensions', 'Lists and maps from the library', 'Text processing', 'Exceptions', 'Files: reading and writing', 'Dates and times', 'Generic code', 'Lambdas and streams', 'Testing with a tool', 'Splitting a program into files'] }),
+
+  s(1, 3, 'dis', 'Discrete Structures 1', { about: 'The math behind every if, every loop and every database.', tools: 'Truth tables, sets, graphs', prof: 'Sir Venn Unyon', needs: ['fop'], topics: ['Propositions and truth tables', 'Laws of logic', 'Quantifiers', 'Proofs', 'Induction', 'Sets and relations', 'Functions', 'Counting and probability', 'Graphs and trees'] }),
+  s(1, 3, 'oop', 'Object-Oriented Programming', { about: 'Data and the code that belongs to it, in one piece.', tools: '{lang}', prof: 'Ma’am Clarisa Mana', needs: ['ipr'], own: true, topics: ['Classes and objects', 'Constructors', 'Hiding what is inside', 'Inheritance', 'Polymorphism', 'Abstract classes and interfaces', 'Composition or inheritance?', 'Exceptions of your own', 'SOLID', 'The first design patterns', 'UML class diagrams'] }),
+
+  s(2, 1, 'dsa', 'Data Structures and Algorithms', { about: 'The same answer, a million times faster.', tools: '{lang}', prof: 'Sir Eustaquio Pila', needs: ['oop'], own: true, topics: ['Big O', 'Linked lists', 'Stacks and queues', 'Hash tables', 'Trees and heaps', 'Graphs', 'Sorting', 'Searching', 'Recursion and backtracking', 'Dynamic programming', 'Greedy'] }),
+  s(2, 1, 'plt', 'Platform Technologies', { about: 'What an operating system does while you are not looking.', tools: 'Windows, Linux, virtual machines, containers', prof: 'Sir Linus Bintana', needs: ['hsp'], topics: ['Processes and threads', 'Scheduling', 'Memory and paging', 'File systems', 'Users and permissions', 'The command line', 'Virtual machines', 'Containers', 'Cloud platforms'] }),
+  s(2, 1, 'ite', 'Living in the IT Era', { about: 'The only minor that made it: how technology changes people, and the other way round.', tools: 'Your own feed', prof: 'Ma’am Viralyn Posta', needs: [], minor: true, topics: ['From smoke signals to group chats', 'Media, old and new', 'Fake news, and how to spot it', 'Privacy and the Data Privacy Act', 'Cybercrime law', 'Netiquette', 'Buying, selling and paying online', 'Work, AI and what comes next', 'The digital divide'] }),
+
+  s(2, 2, 'ifm', 'Information Management', { about: 'Where data lives, and how to ask for it.', tools: 'SQL, the basics', prof: 'Ma’am Selina Talaan', needs: ['fop'], topics: ['Data and information', 'Entities and relationships', 'ER diagrams', 'Tables, keys, constraints', 'SELECT, WHERE, ORDER BY', 'INSERT, UPDATE, DELETE', 'Functions and GROUP BY', 'The first joins', 'Normal forms 1 to 3'] }),
+  s(2, 2, 'spi', 'Social and Professional Issues', { about: 'What you may build, and what you should not.', tools: 'Laws, codes of ethics, real cases', prof: 'Atty. Etika Dapat', needs: ['ite'], topics: ['Ethics, with real cases', 'Codes of conduct', 'Copyright, patents, licenses', 'Data Privacy Act', 'Cybercrime Prevention Act', 'E-Commerce Act', 'Whistleblowing', 'Accessibility', 'AI and responsibility'] }),
+  s(2, 2, 'ade', 'Applications Development and Emerging Technologies', { about: 'Your first native Android apps, and a look at what is coming.', tools: 'Kotlin, Android Studio', prof: 'Sir Andro Intento', needs: ['oop'], topics: ['Kotlin for people who know {lang}', 'Android Studio and the emulator', 'Activities and their life', 'Layouts and Compose', 'Lists', 'Intents and navigation', 'Saving data with Room', 'Calling an API', 'AI, IoT, AR: what is real', 'Publishing an app'] }),
+  s(2, 2, 'coa', 'Computer Organization and Architecture', { about: 'Follow one instruction through the whole machine.', tools: 'Logic circuits, assembly', prof: 'Sir Binaryo Cuatro', needs: ['itc', 'dis'], topics: ['Number formats and their limits', 'Boolean algebra', 'Adders and memory cells', 'The CPU cycle', 'Assembly language', 'Pipelines', 'Caches', 'Input and output', 'More cores'] }),
+
+  s(2, 3, 'dbs', 'Database Systems', { about: 'What a database does under load, in the dark, with ten people writing at once.', tools: 'SQL, advanced', prof: 'Ma’am Joyn Susi', needs: ['ifm'], topics: ['All kinds of joins', 'Subqueries and CTEs', 'Window functions', 'Views', 'Indexes and query plans', 'Transactions and isolation', 'Stored procedures and triggers', 'Users and rights', 'Backup and restore', 'NoSQL: when and when not'] }),
+  s(2, 3, 'ne1', 'Basic Networking', { about: 'How a message finds its way through the world in 40 milliseconds.', tools: 'Cables, switches, routers, subnet math', prof: 'Sir Pinggo Kableado', needs: ['plt'], topics: ['The layers: OSI and TCP/IP', 'Cables and connectors', 'Switches and MAC addresses', 'IPv4 and subnetting', 'IPv6', 'Routers', 'DHCP, DNS, HTTP', 'Wi-Fi', 'Finding a fault'] }),
+  s(2, 3, 'wst', 'Web Systems and Technologies', { about: 'Everything that a browser understands.', tools: 'HTML, CSS, JavaScript', prof: 'Ma’am Divina Tag', needs: ['fop'], topics: ['How the web works', 'HTML that means something', 'Forms', 'CSS: boxes, colors, type', 'Flexbox and grid', 'Pages for every screen', 'JavaScript in the browser', 'Events and the DOM', 'Fetching data', 'Accessibility', 'Putting it online'] }),
+  s(2, 3, 'qua', 'Quantitative Methods', { about: 'Deciding with numbers, simulating what is too expensive to try.', tools: 'Models, spreadsheets, simulation', prof: 'Ma’am Probabel Siguro', needs: ['dis'], topics: ['Describing data', 'Probability', 'Distributions', 'Testing a claim', 'Correlation is not causation', 'Linear programming', 'Forecasting', 'Queues, like at the registrar', 'Monte Carlo simulation'] }),
+
+  s(3, 1, 'mm1', 'Multimedia Systems', { about: 'Posters, posts and pictures that do not hurt.', tools: 'Canva, Photoshop', prof: 'Sir Layer Kulay', needs: ['wst'], topics: ['Pixels and vectors', 'Color', 'Type', 'Layout and hierarchy', 'Canva: templates and brand kits', 'Photoshop: layers and masks', 'Retouching', 'Sound and video basics', 'File formats and sizes', 'Copyright for pictures'] }),
+  s(3, 1, 'ne2', 'Advanced Networking', { about: 'Networks for a whole company, and what happens when a cable is cut.', tools: 'Router and switch command line', prof: 'Sir Ruta Subnetado', needs: ['ne1'], topics: ['VLANs and trunks', 'Routing between VLANs', 'Static and dynamic routing, OSPF', 'Spanning tree', 'Access lists', 'NAT', 'VPN', 'Wireless for many people', 'Monitoring', 'Networks in the cloud'] }),
+  s(3, 1, 'sia', 'Systems Integration and Architecture', { about: 'Making systems talk that were never meant to meet.', tools: 'APIs, queues, diagrams', prof: 'Ma’am Apia Dugtong', needs: ['dbs', 'wst'], topics: ['Architecture styles', 'REST and its rules', 'Webhooks', 'Message queues', 'Files, still', 'Signing in once for everything', 'When the other side is down', 'Microservices: when not', 'Moving away from the old system'] }),
+
+  s(3, 2, 'ipt', 'Integrative Programming and Technologies', { about: 'JavaScript, properly: objects, modules, and waiting for things.', tools: 'JavaScript with OOP, Node.js', prof: 'Sir Asinc Hintay', needs: ['wst', 'oop'], topics: ['The parts of JavaScript nobody explains', 'Classes, prototypes, this', 'Closures', 'Modules', 'Promises, async and await', 'Working with APIs', 'Errors', 'Node.js and npm', 'Design patterns in JavaScript', 'Testing'] }),
+  s(3, 2, 'pjm', 'Project Management', { about: 'Getting it done with people, before the money is gone.', tools: 'Gantt charts, boards, honest status reports', prof: 'Ma’am Dedlina Bukas', needs: ['spi'], topics: ['What a project is', 'Charter and scope', 'Breaking the work down', 'Estimating', 'Gantt and the critical path', 'Scrum and Kanban', 'Risks', 'Budget', 'People who disappear', 'Closing, and learning from it'] }),
+  s(3, 2, 'sad', 'Systems Analysis and Design', { about: 'Find out what they really need, before anybody writes code.', tools: 'UML, prototypes, interviews', prof: 'Sir Flowen Dibuho', needs: ['ifm', 'oop'], topics: ['The life of a system', 'Interviews that work', 'Requirements', 'Use cases and user stories', 'Data flow diagrams', 'UML: activity, sequence, class', 'Designing the database', 'Prototypes', 'Feasibility', 'The document that the panel wants'] }),
+
+  s(3, 3, 'ia1', 'Information Assurance and Security', { about: 'Find the holes in your own application before somebody else does.', tools: 'OWASP ZAP and other testing tools', prof: 'Sir Phisher Lambat', needs: ['ne1', 'dbs'], topics: ['Confidentiality, integrity, availability', 'Threats and risks', 'Hashing and encryption', 'Signing in, safely', 'OWASP Top 10', 'Scanning your own app with ZAP', 'SQL injection and XSS, and the cure', 'Security headers', 'Policies', 'What to do after a breach'] }),
+  s(3, 3, 'hci', 'Introduction to Human-Computer Interaction', { about: 'Why people press the wrong button, and why it is not their fault.', tools: 'Figma', prof: 'Ma’am Fitts Pindot', needs: ['wst'], topics: ['How people see, remember and err', 'Ten rules of thumb', 'Research with real people', 'Personas and journeys', 'Wireframes', 'Figma: frames, components, variants', 'Prototypes that click', 'Testing with five people', 'Accessibility', 'Dark patterns, and why not'] }),
+  s(3, 3, 'mm2', 'Advanced Multimedia Systems', { about: 'Photoshop for grown-ups.', tools: 'Photoshop', prof: 'Sir Layer Kulay', needs: ['mm1'], topics: ['Smart objects', 'Advanced masks', 'Cutting out hair', 'Light and shadow', 'Compositing', 'Type effects', 'Mockups', 'Actions and batches', 'Animation', 'A portfolio piece'] }),
+  s(3, 3, 'mo1', 'Mobile Programming', { about: 'One code, two kinds of phones.', tools: 'Flutter, Dart', prof: 'Ma’am Wigeta Ibon', needs: ['oop', 'ade'], topics: ['Dart for people who know {lang}', 'Widgets, all the way down', 'Layout: rows, columns, stacks', 'State', 'Provider', 'Lists and cards', 'Forms', 'Navigation', 'Themes and assets', 'Animations', 'Folder structure'] }),
+
+  s(4, 1, 'ia2', 'Advanced Information Assurance and Security', { about: 'Attack your own lab, with permission, and write it down properly.', tools: 'Kali Linux', prof: 'Sir Kali Ugat', needs: ['ia1', 'ne2'], topics: ['Law and permission first', 'A lab of your own', 'Kali and its tools', 'Looking around: Nmap', 'Web apps: Burp and ZAP', 'Passwords and hashes', 'Wi-Fi', 'Privileges', 'Defending and detecting', 'The report'] }),
+  s(4, 1, 'we1', 'Web Programming', { about: 'Interfaces out of small pieces that remember things.', tools: 'React', prof: 'Sir Propio Estado', needs: ['ipt'], topics: ['Components and JSX', 'Props and state', 'Lists and keys', 'Forms', 'Effects, and when you do not need them', 'Hooks of your own', 'Routing', 'Loading data', 'Sharing state', 'Component libraries', 'Speed', 'Testing'] }),
+  s(4, 1, 'sam', 'Systems Administration and Maintenance', { about: 'Nobody notices you, as long as everything works.', tools: 'Linux, Windows Server, scripts', prof: 'Sir Uptimo Gising', needs: ['ne2', 'plt'], topics: ['Users and groups', 'Services', 'Shell scripts', 'Scheduled jobs', 'Web servers', 'Active Directory', 'Backups that can be restored', 'Logs and monitoring', 'Updates', 'Servers in the cloud'] }),
+
+  s(4, 2, 'mo2', 'Advanced Mobile Programming', { about: 'The app gets a back end, users, and problems.', tools: 'Flutter with Express or Firebase', prof: 'Ma’am Wigeta Ibon', needs: ['mo1', 'we1'], topics: ['Talking to an Express API', 'Tokens and signing in', 'Firebase Auth', 'Firestore, live', 'State for big apps', 'Working offline', 'Camera, maps, sensors', 'Notifications', 'Testing', 'Building the APK, and the stores'] }),
+  s(4, 2, 'we2', 'Advanced Web Programming', { about: 'The other half of the web: servers, data, and rules about who may see what.', tools: 'Express, Firebase, Firestore', prof: 'Sir Rekwes Tugon', needs: ['we1', 'dbs'], topics: ['Express: routes and middleware', 'Controllers, services, repositories', 'Validation', 'Sessions and tokens', 'MongoDB with Express', 'Firestore: documents and queries', 'Security rules', 'Files and pictures', 'Live updates', 'Testing an API', 'Putting it online'] }),
+
+  s(4, 3, 'cap', 'Capstone Project', { about: 'No module, no quiz, no recording. You talk to a real person.', tools: 'Everything', prof: 'Ian', needs: [], topics: [] }),
+];
+export const SUBJECT = new Map(SUBJECTS.map((x) => [x.id, x]));
+/** What is taught in this version. The others follow, one after the other. */
+export const OPEN = new Set(['fop']);
+export const TERMS = ['First term', 'Second term', 'Third term'];
+/** The part of his profile where the ways to reach him are. */
+export const IAN = 'https://github.com/Ian-nwb#-connect-with-me';
