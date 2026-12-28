@@ -226,7 +226,8 @@ const dummy = new Object3D();
 export class Campus {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
-  private readonly camera = new PerspectiveCamera(28, 1, 1, 80);
+  private readonly camera = new PerspectiveCamera(28, 1, 1, 170);
+  private readonly air = new Fog('#cfe3f8', 32, 78);
   private readonly people: { who: Character; walk?: [number, number, number] }[] = [];
   private readonly glows: Glow[] = [];
   private readonly spots: Mesh[] = [];
@@ -275,7 +276,8 @@ export class Campus {
     city(solid);
     this.scene.add(solid.bake(mat, false));
     // Far away, everything gets the color of the sky.
-    this.scene.fog = new Fog(night ? '#1b2145' : '#cfe3f8', 32, 78);
+    this.air.color.set(night ? '#1b2145' : '#cfe3f8');
+    this.scene.fog = this.air;
 
     const wheels = new Kit();
     jeepney(wheels);
@@ -515,6 +517,9 @@ export class Campus {
     const full = Math.max((6.5 / half) * (h / Math.max(160, h - top - bottom)), 5.9 / (half * this.camera.aspect));
     const way = this.far * this.far * (3 - 2 * this.far);
     const far = full * (1 + way * 0.75 - this.zoom * 0.22);
+    // The haze begins behind the house, on every phone. In front of it, the colors stay clear.
+    this.air.near = far + 7;
+    this.air.far = far + 58;
     this.turn = Math.max(-0.85, Math.min(0.85, this.turn));
     const up = 0.16 + this.lift + way * 0.55;
     this.camera.setViewOffset(w, h, 0, ((bottom - top) / 2) * (1 - way), w, h);

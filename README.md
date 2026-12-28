@@ -4,7 +4,7 @@
 
 An app for Android that also runs in the browser. It works completely offline and does not even ask for the internet permission. No account, no ads, no tracking.
 
-![Five screens: the gate, the student ID, the campus, a class about loops, a quiz](docs/screens.webp)
+![Six screens: the gate, the student ID, the campus, the notebooks of Year 1, a professor in front of the blackboard, a page about Git](docs/screens.webp)
 
 > This game is made by Ian-nwb because the IT industry is dying.
 
@@ -58,11 +58,12 @@ The other 7 subjects are on the campus already, with syllabus and professor, and
 
 ## Install it
 
-1. Open **Actions**, then the newest green run of **Android app**.
-2. Download `ian-nwb-university.apk` at the bottom of the page. You have to be logged in to GitHub for that.
-3. Open the file on your phone and allow the installation.
+1. Download [**ian-nwb-university.apk**](https://github.com/Ian-nwb/Ian-nwb-University-/releases/latest/download/ian-nwb-university.apk) from the latest release.
+2. Open the file on your phone and allow the installation.
 
-If you publish a release with a tag such as `v0.1.0`, the APK is attached to it, with a link that everybody can use.
+A new version installs over the old one, and your progress stays. The newest build of every push is under **Actions**, **Android app**. You have to be logged in to GitHub for that.
+
+If you publish a release with a new tag such as `v1.0.0`, the APK is built and attached to it.
 
 **In the browser:** import the repository in Vercel. Everything is set in `vercel.json`. Progress stays in the local storage of the browser.
 
@@ -77,6 +78,7 @@ npm test             # sits every exam, two hundred times
 npm run build        # into dist/
 npm run android      # makes the Android project in android/
 npm run check:code   # compares every program with the real compilers that are on your computer
+npm run check:shell  # types every command of the lessons into a real bash with a real Git, and compares
 npm run check:look   # looks for pages that do not fit on a small phone. Needs Playwright, see scripts/check-look.mjs
 ```
 
@@ -86,6 +88,7 @@ npm run check:look   # looks for pages that do not fit on a small phone. Needs P
 | --- | --- |
 | `src/content` | Curriculum, classes, exams and scenes, as data |
 | `src/lang` | A small language for the lessons: parser, type check, interpreter, and printers for seven real languages |
+| `src/lang/unix` | A small Linux with a shell and a working Git, for the classes at the command line |
 | `src/three` | The campus and its people, drawn with three.js |
 | `src/ui` | React. The crest is in `crest.ts`, the look in `theme.css` |
 | `src/state` | Progress, grades, transfer codes |
