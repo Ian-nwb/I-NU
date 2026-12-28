@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
-import { ONCE, programs, raws, type FoundRaw } from '../src/content/collect.ts';
+import { ONCE, programs, raws, wrongs, type FoundRaw } from '../src/content/collect.ts';
 import { COURSES, load } from '../src/content/courses.ts';
 import { MAKERS } from '../src/content/fop/tests.ts';
 import { seeded } from '../src/content/judge.ts';
@@ -60,6 +60,11 @@ function whole({ lang, code }: FoundRaw): string {
   }
   if (lang === 'php' && !code.includes('<?php')) return `<?php\n${code}\n`;
   if (lang === 'rust' && !code.includes('fn main')) return `fn main() {\n${pad(code)}\n}\n`;
+  if (lang === 'c') {
+    const [out, main] = apart(code.replace(/^#include .*\n?/gm, ''), /^(#define |struct \w+ \{|typedef |static |(void|int|char|long|double|bool) \*?\w+\([^;]*\{$)/);
+    const head = `#define _GNU_SOURCE\n${['stdio', 'stdlib', 'string', 'stdbool', 'stdatomic', 'unistd', 'errno', 'fcntl', 'signal', 'pthread', 'semaphore', 'sys/wait', 'sys/mman', 'sys/stat'].map((h) => `#include <${h}.h>`).join('\n')}\n`;
+    return /\bint main\(/.test(code) ? `${head}${code.replace(/^#include .*\n?/gm, '')}\n` : `${head}${out}\nint main(void) {\n${pad(main)}\n    return 0;\n}\n`;
+  }
   return `${code}\n`;
 }
 /** The Kotlin compiler needs seconds to wake up. So all samples are translated at once, each in a package of its own. */
@@ -97,7 +102,7 @@ for (const [i, r] of every.entries()) {
   }
   const at = join(dir, `${r.lang}${i}`);
   mkdirSync(at);
-  const file = { java: 'Main.java', ts: 'main.ts', js: 'main.js', sh: '../main.sh', py: 'main.py', go: 'main.go', cs: 'Program.cs', php: 'main.php', rust: 'main.rs' }[r.lang];
+  const file = { java: 'Main.java', ts: 'main.ts', js: 'main.js', sh: '../main.sh', py: 'main.py', go: 'main.go', cs: 'Program.cs', php: 'main.php', rust: 'main.rs', c: 'main.c' }[r.lang];
   writeFileSync(join(at, file), whole(r));
   const run = (cmd: string, args: string[]) => execFileSync(cmd, args, { cwd: at, env, input: r.input ?? '', encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   try {
@@ -113,6 +118,7 @@ for (const [i, r] of every.entries()) {
     if (r.lang === 'go') got = run('go', ['run', file]);
     if (r.lang === 'php') got = run('php', [file]);
     if (r.lang === 'rust') (run('rustc', ['-A', 'warnings', '--edition', '2024', '-o', 'x', file]), (got = run(join(at, 'x'), [])));
+    if (r.lang === 'c') (run('gcc', ['-O1', '-w', '-pthread', '-o', 'x', file]), (got = run(join(at, 'x'), [])));
     if (r.lang === 'cs') {
       writeFileSync(join(at, 'cs.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><InvariantGlobalization>true</InvariantGlobalization><NuGetAudit>false</NuGetAudit><RestoreSources>$(MSBuildProjectDirectory)</RestoreSources></PropertyGroup></Project>');
       run(dotnet, ['build', '-v', 'q', '-o', 'out']);
@@ -125,6 +131,21 @@ for (const [i, r] of every.entries()) {
     bad.push(`${r.lang} ${r.where}: does not run\n${r.code}\n${`${x.stdout ?? ''}${x.stderr ?? ''}`.slice(0, 900)}`);
   }
 }
+if (langs.includes('ts'))
+  for (const [i, w] of courses.flatMap((c) => wrongs(c)).entries()) {
+    const at = join(dir, `wrong${i}`);
+    mkdirSync(at);
+    writeFileSync(join(at, 'package.json'), '{"type":"module"}');
+    writeFileSync(join(at, w.lang === 'c' ? 'main.c' : 'main.js'), w.lang === 'c' ? whole(w) : w.code);
+    try {
+      if (w.lang === 'c') execFileSync('gcc', ['-O1', '-w', '-pthread', '-o', 'x', 'main.c'], { cwd: at, env, stdio: 'ignore' });
+      const got = execFileSync(w.lang === 'c' ? join(at, 'x') : w.lang === 'sh' ? 'bash' : process.execPath, w.lang === 'c' ? [] : w.lang === 'sh' ? ['main.js'] : ['--no-warnings', 'main.js'], { cwd: at, env, encoding: 'utf8', timeout: 6000, stdio: ['ignore', 'pipe', 'pipe'] });
+      if (got.trimEnd() === w.out.trimEnd()) bad.push(`${w.lang} ${w.where}: the wrong word "${w.word}" prints the right thing`);
+    } catch {
+      // It does not even run. That is as wrong as it can be.
+    }
+    count['wrong words'] = (count['wrong words'] ?? 0) + 1;
+  }
 console.log('notes:', count);
 console.log(bad.length ? `\n${bad.length} problems\n\n${bad.join('\n\n')}` : '\nEverything the app says is what the compilers print.');
 process.exit(bad.length ? 1 : 0);

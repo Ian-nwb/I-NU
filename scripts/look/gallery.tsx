@@ -2,7 +2,7 @@
 import { createRoot } from 'react-dom/client';
 import { COURSES, load } from '../../src/content/courses.ts';
 import { best, seeded } from '../../src/content/judge.ts';
-import { forLang, type Page, type Task } from '../../src/content/types.ts';
+import { forLang, note, type Block, type Page, type Task } from '../../src/content/types.ts';
 import { head } from '../../src/content/words.ts';
 import { change, getSave, type Real } from '../../src/state/save.ts';
 import { Blocks } from '../../src/ui/Blocks.tsx';
@@ -16,6 +16,8 @@ const W = Number(q.get('w') ?? 360);
 await load();
 change(() => ({ lang, sound: false, music: false }));
 document.documentElement.dataset.theme = q.get('night') ? 'night' : 'day';
+/** ?toys=mm shows the things to play with of one file, each on a page of its own. */
+const toys = q.get('toys') && ((await import.meta.glob('../../src/content/toys/*.ts')[`../../src/content/toys/${q.get('toys')}.ts`]!()) as Record<string, unknown>);
 const c = COURSES.get(q.get('c') ?? 'itc')!;
 const only = q.get('only')?.split(',');
 const items: { id: string; at: number; page: Page }[] = [];
@@ -24,7 +26,9 @@ for (const k of c.classes) {
   if (q.get('quiz')) (k.quiz ?? []).forEach((x, at) => items.push({ id: `${k.id} quiz`, at: at + 1, page: typeof x === 'function' ? x(seeded(at + 3)) : x }));
 }
 for (const t of c.tests) t.pages?.forEach((page, at) => items.push({ id: t.id, at: at + 1, page }));
-const list = items.filter((x) => !only || only.some((o) => x.id === o || x.id === `${o} quiz`));
+if (toys) items.splice(0, items.length, ...Object.entries(toys).filter(([, x]) => (x as Block | null)?.b === 'toy').map(([id, x]) => ({ id, at: 1, page: note(id, x as Block) })));
+/** ?only=sad4,sad9:1 shows one class or one page, ?notes=1 only what is explained and drawn. */
+const list = items.filter((x) => (!only || only.some((o) => x.id === o || x.id === `${o} quiz` || `${x.id}:${x.at}` === o)) && (!q.get('notes') || x.page.t === 'note' || (x.page as { show?: unknown[] }).show?.length));
 function One({ page, id, at }: { page: Page; id: string; at: number }) {
   const p = forLang(page, getSave().lang);
   return (

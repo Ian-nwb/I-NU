@@ -1,16 +1,18 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Block, Dot, Edge } from '../content/types.ts';
 import { say } from '../content/words.ts';
 import { useSave } from '../state/save.ts';
 import { Inu, Rich } from './bits.tsx';
 import { Program, Raw } from './Code.tsx';
 import { Cpu } from './Cpu.tsx';
+import { FreeTerm, Shell } from './Term.tsx';
+import { Toy } from './Toy.tsx';
 import { Result, Try } from './Try.tsx';
 
 const SHAPE = { start: 'Start or end', io: 'Input or output', do: 'A step', ask: 'A question' } as const;
 
 /** A web page inside of the page. It lives in a box of its own and cannot touch anything outside. */
-export function Preview({ html, css = '', js, h }: { html: string; css?: string; js?: string; h?: number }) {
+export function Preview({ html, css = '', js, h, bare }: { html: string; css?: string; js?: string; h?: number; /** Only a drawing: without the bar of a browser. */ bare?: boolean }) {
   const id = useId();
   const [tall, setTall] = useState(h ?? 60);
   useEffect(() => {
@@ -21,14 +23,14 @@ export function Preview({ html, css = '', js, h }: { html: string; css?: string;
   }, [id, h]);
   const doc = `<!DOCTYPE html><meta name="viewport" content="width=device-width"><style>body{margin:0;padding:12px;font:16px/1.4 system-ui,sans-serif;color:#161d33;background:#fff;overflow:${h ? 'auto' : 'hidden'}}</style><style>${css}</style>${html}${js ? `<script>${js}</script>` : ''}<script>onsubmit=e=>e.preventDefault();new ResizeObserver(()=>parent.postMessage({id:${JSON.stringify(id)},h:Math.ceil(document.documentElement.getBoundingClientRect().height)},'*')).observe(document.documentElement)</script>`;
   return (
-    <figure className="browser">
+    <figure className={`browser${bare ? ' bare' : ''}`}>
       <figcaption>
         <i />
         <i />
         <i />
         In the browser
       </figcaption>
-      <iframe sandbox="allow-scripts" srcDoc={doc} title="The page in the browser" style={{ height: tall }} />
+      <iframe sandbox="allow-scripts" srcDoc={doc} title={bare ? 'A picture' : 'The page in the browser'} style={{ height: tall }} />
     </figure>
   );
 }
@@ -39,6 +41,11 @@ function Graph({ nodes, edges, cap }: { nodes: Dot[]; edges: Edge[]; cap?: strin
   const [lines, setLines] = useState<{ d: string; mid: [number, number]; e: Edge }[]>([]);
   const cols = Math.max(...nodes.map((n) => n[2])) + 1;
   const rows = [...new Set(nodes.map((n) => n[3]))].sort((a, b) => a - b);
+  // Stick figures need little room, the ellipses between them need it. And an arrow to the neighbor must be long enough to be seen.
+  const half = Array.from({ length: Math.round(cols * 2) }, (_, i) => nodes.filter((n) => Math.round(n[2] * 2) === i || Math.round(n[2] * 2) + 1 === i));
+  const grid = half.map((h) => `minmax(0, ${h.length && h.every((n) => n[4] === 'actor') ? 0.62 : 1}fr)`).join(' ');
+  const place = new Map(nodes.map((n) => [n[0], n]));
+  const beside = edges.some((e) => e[3] !== 'none' && place.get(e[0])?.[3] === place.get(e[1])?.[3]);
   const mark = useId();
   useLayoutEffect(() => {
     const el = box.current;
@@ -56,8 +63,8 @@ function Graph({ nodes, edges, cap }: { nodes: Dot[]; edges: Edge[]; cap?: strin
             const k = Math.min(dx ? (r.width / 2 + gap) / Math.abs(dx) : Infinity, dy ? (r.height / 2 + gap) / Math.abs(dy) : Infinity);
             return [x + dx * Math.min(k, 0.5) - o.left, y + dy * Math.min(k, 0.5) - o.top] as const;
           };
-          const [x1, y1] = cut(a, ax, ay, bx - ax, by - ay, 1);
-          const [x2, y2] = cut(b, bx, by, ax - bx, ay - by, e[3] === 'is' ? 13 : e[3] === 'none' ? 0 : 7);
+          const [x1, y1] = cut(a, ax, ay, bx - ax, by - ay, e[3] === 'own' ? 15 : 1);
+          const [x2, y2] = cut(b, bx, by, ax - bx, ay - by, e[3] === 'is' ? 13 : e[3] === 'none' || e[3] === 'own' ? 0 : 7);
           return [{ d: `M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`, mid: [(x1 + x2) / 2, (y1 + y2) / 2] as [number, number], e }];
         }),
       );
@@ -69,7 +76,7 @@ function Graph({ nodes, edges, cap }: { nodes: Dot[]; edges: Edge[]; cap?: strin
   }, [nodes, edges]);
   return (
     <figure className="graph">
-      <div ref={box} style={{ gridTemplateColumns: `repeat(${Math.round(cols * 2)}, minmax(0, 1fr))` }}>
+      <div ref={box} className={beside ? 'beside' : undefined} style={{ gridTemplateColumns: grid, '--cols': half.length / 2 } as CSSProperties}>
         <svg aria-hidden="true">
           <defs>
             <marker id={`${mark}a`} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -78,9 +85,12 @@ function Graph({ nodes, edges, cap }: { nodes: Dot[]; edges: Edge[]; cap?: strin
             <marker id={`${mark}i`} viewBox="0 0 14 14" refX="1" refY="7" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto">
               <path d="M1 1L13 7L1 13Z" fill="var(--paper)" stroke="currentColor" strokeWidth="1.6" />
             </marker>
+            <marker id={`${mark}o`} viewBox="0 0 16 10" refX="15" refY="5" markerWidth="16" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+              <path d="M0 5L8 0.5L16 5L8 9.5Z" fill="currentColor" />
+            </marker>
           </defs>
           {lines.map(({ d, e }, i) => (
-            <path key={i} d={d} strokeDasharray={e[3] === 'dash' ? '5 5' : undefined} markerEnd={e[3] === 'none' ? undefined : `url(#${mark}${e[3] === 'is' ? 'i' : 'a'})`} markerStart={e[3] === 'both' ? `url(#${mark}a)` : undefined} />
+            <path key={i} d={d} strokeDasharray={e[3] === 'dash' ? '5 5' : undefined} markerEnd={e[3] === 'none' || e[3] === 'own' ? undefined : `url(#${mark}${e[3] === 'is' ? 'i' : 'a'})`} markerStart={e[3] === 'both' ? `url(#${mark}a)` : e[3] === 'own' ? `url(#${mark}o)` : undefined} />
           ))}
         </svg>
         {nodes.map(([id, text, x, y, kind = 'plain']) => (
@@ -218,7 +228,7 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
                 {!b.only && b.html && <Raw code={b.html} paint="html" file="index.html" />}
                 {!b.only && b.css && <Raw code={b.css} paint="css" file="style.css" />}
                 {!b.only && b.js && <Raw code={b.js} paint="js" file="script.js" />}
-                <Preview html={b.html} css={b.css} js={b.js} h={b.h} />
+                <Preview html={b.html} css={b.css} js={b.js} h={b.h} bare={b.only} />
               </div>
             );
           case 'graph':
@@ -240,14 +250,31 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
                 ))}
               </blockquote>
             );
+          case 'chat':
+            return (
+              <div key={i} className="chat">
+                {b.says.map(([who, t], k) => (
+                  <p key={k} className={who}>
+                    <small>{{ you: 'You', ai: 'AI', system: 'System', tool: 'Tool' }[who]}</small>
+                    <Rich t={t} />
+                  </p>
+                ))}
+              </div>
+            );
           case 'cpu':
             return <Cpu key={i} code={b.code} mem={b.mem} cells={b.cells} stack={b.stack} />;
+          case 'shell':
+            return <Shell key={i} lines={b.lines} x={b.x} />;
+          case 'term':
+            return <FreeTerm key={i} task={b.task} x={b.x} />;
+          case 'toy':
+            return <Toy key={i} task={b.task} html={b.html} css={b.css} js={b.js} />;
           case 'phone':
             return (
               <figure key={i} className={`phones n${b.screens.length}`}>
                 {b.screens.map((x, n) => (
                   <div key={n}>
-                    <div className="phone" aria-hidden dangerouslySetInnerHTML={{ __html: x.html }} />
+                    <div className={x.sketch ? 'phone sketch' : 'phone'} aria-hidden dangerouslySetInnerHTML={{ __html: x.html }} />
                     {x.name && (
                       <figcaption>
                         <Rich t={x.name} />

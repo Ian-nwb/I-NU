@@ -105,3 +105,30 @@ export function timeline(rows: [name: string, parts: [from: number, to: number, 
   const s = rows.map(([name, parts], i) => txt(0, i * h + 19, name, 'b', 'start') + parts.map(([a, b, t, cls = 'a']) => rect(X(a) + 0.7, i * h + 5, X(b) - X(a) - 1.4, h - 10, cls) + (t ? txt((X(a) + X(b)) / 2, i * h + 19.5, t, cls === 'g' ? 'd' : cls === 's' ? 't' : 'w') : '')).join(''));
   return draw(276, rows.length * h + 20, marks.join('') + s.join(''), more.cap);
 }
+
+/** Who says what to whom, from top to bottom. A message to oneself is a note at the side. */
+export function sequence(names: string[], steps: [from: number, to: number, text: string, line?: 'dash'][], cap?: string): Block {
+  const gap = 276 / names.length;
+  const X = (i: number) => gap * (i + 0.5);
+  const row = 31;
+  const H = 34 + steps.length * row + 6;
+  const wide = (t: string) => t.length * 5.9 + 6;
+  const s = [
+    ...names.map((_, i) => line(X(i), 26, X(i), H, 'grid')),
+    ...names.map((n, i) => rect(X(i) - gap / 2 + 3, 2, gap - 6, 24, ['a', 'r', 'g', 'a'][i % 4]) + txt(X(i), 18.5, n, i % 4 === 2 ? 'd' : 'w')),
+    ...steps.map(([a, b, t, dash], i) => {
+      const y = 34 + (i + 1) * row - 7;
+      if (a === b) {
+        const w = Math.min(272, wide(t) + 8);
+        const x = Math.max(1, Math.min(275 - w, X(a) - w / 2));
+        return rect(x, y - 16, w, 21, 's') + txt(x + w / 2, y - 1.5, t);
+      }
+      const d = b > a ? 1 : -1;
+      const [x1, x2] = [X(a) + d * 2, X(b) - d * 2];
+      const w = wide(t);
+      const m = Math.max(w / 2 + 1, Math.min(275 - w / 2, (x1 + x2) / 2));
+      return `<path d="M${f(x1)} ${f(y)}L${f(x2)} ${f(y)}" class="l n${dash ? ' dash' : ''}"/><path d="M${f(x2)} ${f(y)}l${-7 * d} -4.5v9z" class="k"/>` + rect(m - w / 2, y - 15, w, 12, 'p', 0) + txt(m, y - 5, t);
+    }),
+  ];
+  return draw(276, H, s.join(''), cap);
+}

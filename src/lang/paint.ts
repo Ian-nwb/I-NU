@@ -1,7 +1,7 @@
 /** Colors for code that is shown the way it was typed. It does not have to be perfect, only pleasant to read. */
 import type { Cls, Tok } from './print.ts';
 
-export type Paint = 'java' | 'ts' | 'js' | 'py' | 'go' | 'cs' | 'php' | 'rust' | 'sql' | 'html' | 'css' | 'dart' | 'kotlin' | 'json' | 'yaml' | 'docker' | 'conf' | 'asm' | 'sh' | 'txt';
+export type Paint = 'java' | 'ts' | 'js' | 'py' | 'go' | 'cs' | 'php' | 'rust' | 'sql' | 'html' | 'css' | 'dart' | 'kotlin' | 'json' | 'yaml' | 'docker' | 'conf' | 'asm' | 'c' | 'sh' | 'txt';
 const W = (s: string) => new Set(s.split(' '));
 const JS = W('const let var function return if else for of in new class extends async await import export from throw try catch finally typeof instanceof interface type private readonly this true false null undefined switch case default as do while break continue static get set super');
 const WORDS: Record<Exclude<Paint, 'html' | 'txt' | 'sh'>, Set<string>> = {
@@ -21,6 +21,7 @@ const WORDS: Record<Exclude<Paint, 'html' | 'txt' | 'sh'>, Set<string>> = {
   yaml: W('true false null'),
   docker: W('FROM RUN COPY ADD CMD ENTRYPOINT WORKDIR EXPOSE ENV ARG USER VOLUME LABEL AS HEALTHCHECK'),
   conf: W('server location listen root index server_name proxy_pass return include events http upstream Unit Service Install'),
+  c: W('int char void long short unsigned double float bool struct typedef enum const static extern return if else for while do switch case default break continue sizeof NULL true false'),
   asm: W('mov add sub mul imul div inc dec cmp jmp je jne jg jl jge jle call ret push pop load store and or xor not shl shr lea nop int syscall halt'),
 };
 const TOKEN = /(\/\/.*|\/\*.*?\*\/)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)|(\b\d[\d_]*(?:\.\d+)?[a-z]*\b)|(\$?[A-Za-z_][\w]*!?)|(\s+)|(.)/g;
@@ -44,7 +45,7 @@ export function paint(text: string, lang: Paint): Tok[] {
   return [...text.matchAll(TOKEN)].map((m) => {
     const s = m[0];
     const next = text[m.index + s.length];
-    const c: Cls = m[1] ? 'com' : m[2] ? 'str' : m[3] ? 'num' : m[4] ? (words.has(lang === 'sql' ? s.toUpperCase() : s) ? 'kw' : next === '(' || s.endsWith('!') ? 'fn' : /^[A-Z]/.test(s) ? 'ty' : 'var') : 'p';
+    const c: Cls = m[1] ? (sign ? 'p' : 'com') : m[2] ? 'str' : m[3] ? 'num' : m[4] ? (words.has(lang === 'sql' ? s.toUpperCase() : s) ? 'kw' : next === '(' || s.endsWith('!') ? 'fn' : /^[A-Z]/.test(s) ? 'ty' : 'var') : 'p';
     return { s, c };
   });
 }

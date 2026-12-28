@@ -160,7 +160,14 @@ if (role !== "admin" || role !== "teacher") {
 }`, { out: 'true true\ntrue true\ntrue true\ntrue true' }),
       ),
       pick('What is the same as “not (tall and rich)”?', ['Not tall, or not rich', 'Not tall and not rich', 'Small and poor', 'Tall or rich'], 'It is enough if one of the two is missing. There is hope for tall people.'),
-      fillraw('Pull the “not” into the brackets. The result has to stay the same.', 'js', 'const age = 20;\nconst member = false;\nconst before = !(age < 18 || member);\nconst after = age [[>=|>|<]] 18 [[&&|‖‖]] !member;\nconsole.log(before === after, after);', 'or becomes and. And the opposite of “less than” is “greater **or equal**”.', { out: 'true true' }),
+      fillraw('Pull the “not” into the brackets. The result has to stay the same.', 'js', `let same = true;
+for (const age of [17, 18, 19])
+  for (const member of [true, false]) {
+    const before = !(age < 18 || member);
+    const after = age [[>=|>|<]] 18 [[&&|‖‖]] !member;
+    if (before !== after) same = false;
+  }
+console.log(same);`, 'or becomes and. And the opposite of “less than” is “greater **or equal**”. The two loops try out every case.', { out: 'true' }),
       note(
         'The opposite of a comparison',
         'This is where most mistakes happen when somebody turns a condition around:',

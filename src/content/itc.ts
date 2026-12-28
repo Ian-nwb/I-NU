@@ -495,7 +495,7 @@ export default subject(
         note(
           'Client and server',
           'Whoever asks is the **client**: browser, app. Whoever answers is the **server**. A server is not a special kind of machine, it is a role. Your laptop can be a server, too, as long as nobody closes the lid.',
-          graph([['c1', 'Phone', 0, 0, 'round'], ['c2', 'Laptop', 0, 1, 'round'], ['c3', 'TV', 0, 2, 'round'], ['s', 'Server', 1.5, 1, 'blue'], ['d', 'Database', 3, 1, 'db']], [['c1', 's', '', 'both'], ['c2', 's', '', 'both'], ['c3', 's', '', 'both'], ['s', 'd', '', 'both']], 'Many ask, one answers'),
+          graph([['c1', 'Phone', 0, 0, 'round'], ['c2', 'Laptop', 0, 1, 'round'], ['c3', 'TV', 0, 2, 'round'], ['s', 'Server', 1, 1, 'blue'], ['d', 'Database', 2, 1, 'db']], [['c1', 's', '', 'both'], ['c2', 's', '', 'both'], ['c3', 's', '', 'both'], ['s', 'd', '', 'both']], 'Many ask, one answers'),
           'And the **cloud**? Other people’s servers, that you rent by the hour. There is always a building with a very big electricity bill behind it.',
         ),
         note(

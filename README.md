@@ -29,6 +29,7 @@ An app for Android that also runs in the browser. It works completely offline an
 | 1 | **Introduction to Computing** | 11 classes, 2 labs, 2 quizzes, a midterm and a final exam |
 | 1 | **Hardware, Software and Peripheral Installation** | 11 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
 | 1 | **Intermediate Programming** | 12 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam, in seven languages |
+| 1 | **Git and GitHub** | 13 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
 | 1 | **Discrete Structures 1** | 13 classes, 2 labs, 2 quizzes, a midterm and a final exam |
 | 1 | **Object-Oriented Programming** | 13 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam, in seven languages |
 | 2 | **Data Structures and Algorithms** | 15 classes, 3 labs, 2 quizzes, a midterm, a project and a final exam, in seven languages |
@@ -38,12 +39,21 @@ An app for Android that also runs in the browser. It works completely offline an
 | 2 | **Social and Professional Issues** | 12 classes, 1 lab, 2 quizzes, a midterm and a final exam |
 | 2 | **Applications Development and Emerging Technologies** | 13 classes, 1 lab, 2 quizzes, a midterm, a project and a final exam |
 | 2 | **Computer Organization and Architecture** | 12 classes, 2 labs, 2 quizzes, a midterm and a final exam |
+| 2 | **Operating Systems** | 13 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
 | 2 | **Database Systems** | 12 classes, 1 lab, 2 quizzes, a midterm, a project and a final exam |
 | 2 | **Basic Networking** | 12 classes, 2 labs, 2 quizzes, a midterm and a final exam |
 | 2 | **Web Systems and Technologies** | 13 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
 | 2 | **Quantitative Methods** | 11 classes, 2 labs, 2 quizzes, a midterm and a final exam |
+| 3 | **Multimedia Systems** | 14 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 3 | **Advanced Networking** | 14 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 3 | **Systems Integration and Architecture** | 13 classes, 1 lab, 2 quizzes, a midterm, a project and a final exam |
+| 3 | **AI Prompt Engineering** | 13 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 3 | **Integrative Programming and Technologies** | 14 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 3 | **Project Management** | 12 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 3 | **Systems Analysis and Design** | 13 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 3 | **Information Assurance and Security** | 14 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
 
-The other 15 subjects are on the campus already, with syllabus and professor, and open one after the other. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
+The other 8 subjects are on the campus already, with syllabus and professor, and open one after the other. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
 
 ## Install it
 

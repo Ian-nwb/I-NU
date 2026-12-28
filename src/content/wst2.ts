@@ -106,10 +106,10 @@ console.log(\`\${name} has \${count} mangoes\`);`, { out: 'Ana has 4 mangoes' })
         list('**const**: stays. Take it always, if you can', '**let**: may change', '**var**: old, leave it alone', 'Texts in **backticks** can hold values: `${ … }`'),
         'The types belong to the **values**, not to the names. Nobody stops you from putting a text into a variable where a number was. TypeScript was invented against that.',
       ),
-      fillraw('What fits?', 'js', `[[const|let|var]] price = 35;
+      fillraw('The price never changes, the total does. Say so.', 'js', `[[const|let|var]] price = 35;
 [[let|const]] total = 0;
 total += price * 2;
-console.log(\`Total: [[\${total}|{total}|total]]\`);`, 'What never changes is const. And in a template there is a dollar sign in front of the brace.', { out: 'Total: 70' }),
+console.log(\`Total: [[\${total}|{total}|total]]\`);`, 'What never changes is const. And in a template there is a dollar sign in front of the brace.', { out: 'Total: 70', style: true }),
       note(
         'The three equal signs',
         raw('js', `console.log(5 == "5");
@@ -274,7 +274,9 @@ const left = () => tasks.[[filter|map]]((t) => !t.done).length;
 add("Laundry");
 add("Quiz on Friday");
 toggle(0);
-console.log(left(), tasks[0]);`, 'A new list each time, with the three dots. And with !t.done you can also take it back.', { out: "1 { text: 'Laundry', done: true }" }),
+toggle(0);
+toggle(1);
+console.log(left(), tasks[0]);`, 'A new list each time, with the three dots. And because of !t.done, tapping twice takes it back.', { out: "1 { text: 'Laundry', done: false }" }),
     fillraw('Drawing.', 'js', `function draw() {
   list.replaceChildren(
     ...tasks.map((t, n) => {

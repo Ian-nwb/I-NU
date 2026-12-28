@@ -101,7 +101,7 @@ export const NE1A = [
         table(['Layer', 'What the piece is called', 'Which address'], ['4 Transport', '**segment**', 'port: which program'], ['3 Network', '**packet**', 'IP address: which computer in the world'], ['2 Data link', '**frame**', 'MAC address: which device in this room']),
         'At the other end everything is unpacked in reverse order. The router on the way only opens the envelope up to layer 3, looks at the IP address, and packs it into a new frame.',
       ),
-      match('Which address is it?', { '443': 'port, layer 4', '203.0.113.9': 'IP address, layer 3', '3C:52:82:0A:77:1E': 'MAC address, layer 2', 'www.example.com': 'name, layer 7' }, 'Four kinds of address, each for its own layer. Mixing them up is the most frequent mistake at the beginning.'),
+      match('Which address is it?', { '443': 'port, layer 4', '203.0.113.9': 'IP address, layer 3', '3C:52:82:0A:77:1E': 'MAC address, layer 2', 'www.mail.example': 'name, layer 7' }, 'Four kinds of address, each for its own layer. Mixing them up is the most frequent mistake at the beginning.'),
       note(
         'Why packets at all?',
         'In the old telephone network a line was reserved for you alone, even if you kept silent. In the internet everything is cut into small pieces, **up to 1,500 bytes** each, and everybody shares the lines. Your film goes between the mails of others.',

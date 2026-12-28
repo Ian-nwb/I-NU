@@ -102,7 +102,7 @@ export function Player({ course, id, night, onClose, onNext }: { course: Course;
     if (judge(page, a, save.lang) === 1) {
       play('good');
       setState('right');
-      settle(tries === 0 ? 1 : tries === 1 ? 0.5 : 0);
+      settle(tries === 0 && !(a.k === 'typed' && a.help) ? 1 : tries <= 1 ? 0.5 : 0);
       return;
     }
     play('bad');

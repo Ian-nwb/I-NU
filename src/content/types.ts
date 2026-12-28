@@ -1,10 +1,16 @@
 import type { Paint } from '../lang/paint.ts';
+import type { Exercise } from '../lang/term.ts';
+import type { LinuxWorld } from '../lang/unix/index.ts';
 import type { Look } from '../three/person.ts';
 import type { Real } from '../state/save.ts';
 
 /* ---------------------------------------------------------------- notes */
 
 /** Text may hold **bold**, `code` and {words} of the language. */
+/** A Linux for a short demonstration. */
+export type Session = LinuxWorld & { start?: string; graph?: boolean; cap?: string; /** Something goes wrong in it, on purpose. */ oops?: boolean };
+/** One screen of a phone. `sketch` draws it with a pencil. */
+export type Screen = { name?: string; html: string; sketch?: true };
 export type Block =
   | { b: 'p'; t: string }
   | { b: 'list'; items: string[]; steps?: boolean }
@@ -22,6 +28,8 @@ export type Block =
   | { b: 'boxes'; label: string; items: [name: string, value: string, type?: string][] }
   | { b: 'flow'; steps: [kind: 'start' | 'do' | 'ask' | 'io', text: string][] }
   | { b: 'row'; label: string; items: string[]; on?: number[] }
+  /** A conversation with a language model. */
+  | { b: 'chat'; says: [who: 'you' | 'ai' | 'system' | 'tool', text: string][]; cap?: string }
   /** A question to a database, and what it answers. The database is one of those in db.ts. */
   | { b: 'sql'; q: string; db: string }
   /** A box to write in. It really runs: SQL, JavaScript or a web page. */
@@ -30,16 +38,27 @@ export type Block =
   | { b: 'web'; html: string; css?: string; js?: string; h?: number; only?: boolean }
   /** A drawing: charts, curves, circles. See draw.ts. */
   | { b: 'draw'; w: number; h: number; svg: string; cap?: string }
+  /** The command line of a switch or a router. It really answers. See lang/term.ts. */
+  | { b: 'term'; task: string; x: Exercise }
+  /** What somebody types on Linux, and what really comes back. With `graph` also a picture of the commits. */
+  | { b: 'shell'; lines: string; x: Session }
+  /** Something to play with: controls and a drawing. See toys/kit.ts. */
+  | { b: 'toy'; task: string; html: string; css?: string; js: string }
   /** Screens of phones, next to each other. See phone.ts. */
-  | { b: 'phone'; screens: { name?: string; html: string }[] }
+  | { b: 'phone'; screens: Screen[] }
   /** A processor that runs this program step by step. See lang/cpu.ts. `cells` are the parts of the memory to show. */
   | { b: 'cpu'; code: string; mem?: Record<number, number>; cells?: [from: number, to: number]; stack?: boolean }
   /** Boxes and lines: networks, classes, tables, systems. Places are columns and rows, starting at 0. */
   | { b: 'graph'; nodes: Dot[]; edges: Edge[]; cap?: string };
 
 /** [name, text, column, row, look]. A text with a line in the middle (---) becomes a box with a head. */
-export type Dot = [id: string, text: string, x: number, y: number, kind?: 'blue' | 'red' | 'gold' | 'round' | 'plain' | 'db'];
-export type Edge = [from: string, to: string, text?: string, line?: 'dash' | 'both' | 'none' | 'is'];
+/**
+ * `a---b` has two parts with a line between them, like a class. A new line stays in the same part.
+ * For UML: actor, oval (use case), ask (decision), start, end, bar (fork and join). For data flows: store.
+ */
+export type Dot = [id: string, text: string, x: number, y: number, kind?: 'blue' | 'red' | 'gold' | 'round' | 'plain' | 'db' | 'actor' | 'oval' | 'ask' | 'start' | 'end' | 'bar' | 'store'];
+/** `is` has the hollow arrow of inheritance, `own` the diamond at the side of the owner. */
+export type Edge = [from: string, to: string, text?: string, line?: 'dash' | 'both' | 'none' | 'is' | 'own'];
 
 export interface Note {
   t: 'note';
@@ -58,17 +77,21 @@ export type Task =
   | (Ask & { t: 'pick'; options: string[]; show?: Block[] })
   /** What does it print? The right answer is worked out by running it. */
   | (Ask & { t: 'out'; src: string; wrong: string[] })
+  /** The same for code in one fixed language. The first output is the right one, and check:code runs it. */
+  | (Ask & { t: 'says'; code: string; paint: Paint; options: string[]; /** The code is typed on our Linux, and the last line is what we ask for. */ x?: Session })
   /** A short answer to type. */
   | (Ask & { t: 'value'; answers: string[]; show?: Block[]; num?: boolean })
   /** Complete the code: [[right|wrong|wrong]] */
   | (Ask & { t: 'fill'; src: string })
   /** The same for code in one fixed language. `out` is what it does when it is right. */
-  | (Ask & { t: 'fillraw'; code: string; paint: Paint; file?: string; out?: string; /** Show the page that it makes. */ web?: { html?: string; css?: string; h?: number }; /** Ask this database. */ db?: string })
+  | (Ask & { t: 'fillraw'; code: string; paint: Paint; file?: string; out?: string; style?: boolean; /** Show the page that it makes. */ web?: { html?: string; css?: string; h?: number }; /** Ask this database. */ db?: string })
   /** Find the mistake: [[right|what stands there|another try]]. Exactly one hole. */
   | (Ask & { t: 'bug'; src: string })
   | (Ask & { t: 'order'; items: string[] })
   | (Ask & { t: 'sort'; bins: [string, string[]][] })
-  | (Ask & { t: 'match'; pairs: [string, string][] });
+  | (Ask & { t: 'match'; pairs: [string, string][] })
+  /** Do it yourself, at a command line. Only in classes and labs, not in exams. */
+  | (Ask & { t: 'do'; x: Exercise });
 export type Page = Note | Task | Per;
 /** A page that is different in every language. */
 export interface Per {
@@ -137,6 +160,8 @@ export const code = (src: string, cap?: string): Block => ({ b: 'code', src, out
 export const quiet = (src: string, cap?: string): Block => ({ b: 'code', src, out: false, cap });
 export const raw = (paint: Paint, code: string, more: { file?: string; out?: string; input?: string } = {}): Block => ({ b: 'raw', code, paint, ...more });
 export const said = (t: string): Block => ({ b: 'said', t });
+/** A conversation: chat('you: …', 'ai: …', 'system: …', 'tool: …') */
+export const chat = (...says: string[]): Block => ({ b: 'chat', says: says.map((s) => [/^\w+/.exec(s)![0] as 'you', s.replace(/^\w+: ?/, '')]) });
 export const by = (on: Partial<Record<Real, (Block | string)[]>>): Block => ({ b: 'by', on: Object.fromEntries(Object.entries(on).map(([l, x]) => [l, x!.map((y) => (typeof y === 'string' ? { b: 'p', t: y } : y))])) as Partial<Record<Real, Block[]>> });
 export const key = (t: string): Block => ({ b: 'key', t });
 export const careful = (t: string): Block => ({ b: 'careful', t });
@@ -147,12 +172,14 @@ export const row = (label: string, items: string[], on?: number[]): Block => ({ 
 
 export const pick = (q: string, options: string[], why: string, ...show: Block[]): Task => ({ t: 'pick', q, options, why, show: show.length ? show : undefined });
 export const out = (src: string, wrong: string[], why: string, q = 'What does it print?'): Task => ({ t: 'out', q, src, wrong, why });
+/** What does this print? `right` is what the real thing prints; npm run check:code looks after it. */
+export const prints = (paint: Paint, code: string, right: string, wrong: string[], why: string, q = 'What does it print?'): Task => ({ t: 'says', q, code, paint, options: [right, ...wrong], why });
 export const value = (q: string, answer: string | number | (string | number)[], why: string, ...show: Block[]): Task => {
   const answers = [answer].flat().map(String);
   return { t: 'value', q, answers, why, show: show.length ? show : undefined, num: answers.every((a) => /^-?\d+(\.\d+)?$/.test(a)) };
 };
 export const fill = (q: string, src: string, why: string): Task => ({ t: 'fill', q, src, why });
-export const fillraw = (q: string, paint: Paint, code: string, why: string, more: { file?: string; out?: string; web?: { html?: string; css?: string; h?: number }; db?: string } = {}): Task => ({ t: 'fillraw', q, code, paint, why, ...more });
+export const fillraw = (q: string, paint: Paint, code: string, why: string, more: { file?: string; out?: string; /** The other words would run, too, but the question asks for the better one. */ style?: boolean; web?: { html?: string; css?: string; h?: number }; db?: string } = {}): Task => ({ t: 'fillraw', q, code, paint, why, ...more });
 /** Complete a question to a database, and see the answer. */
 export const fillsql = (q: string, db: string, code: string, why: string): Task => ({ t: 'fillraw', q, code, paint: 'sql', why, db });
 export const sql = (db: string, q: string): Block => ({ b: 'sql', q, db });
@@ -170,6 +197,19 @@ export const bug = (q: string, src: string, why: string): Task => ({ t: 'bug', q
 export const order = (q: string, items: string[], why: string): Task => ({ t: 'order', q, items, why });
 export const sort = (q: string, bins: Record<string, string[]>, why: string): Task => ({ t: 'sort', q, bins: Object.entries(bins), why });
 export const match = (q: string, pairs: Record<string, string>, why: string): Task => ({ t: 'match', q, pairs: Object.entries(pairs), why });
+
+/** A command line to look around in, without a mark. */
+export const term = (task: string, x: Exercise): Block => ({ b: 'term', task, x });
+/** A short session on Linux, with the real answers. `start` has been typed before, and is not shown. */
+export const shell = (lines: string, x: Partial<Session> = {}): Block => ({ b: 'shell', lines, x: { name: 'laptop', ...x } });
+/** Only the picture of the commits that these commands make. */
+export const commits = (start: string, cap?: string, x: Partial<Session> = {}): Block => ({ b: 'shell', lines: '', x: { name: 'laptop', graph: true, start, cap, ...x } });
+/** What does our Linux answer to the last line? The test knows whether it is right. */
+export const asks = (lines: string, right: string, wrong: string[], why: string, x: Partial<Session> = {}, q = 'What does it print?'): Task => ({ t: 'says', q, code: lines, paint: 'sh', options: [right, ...wrong], why, x: { name: 'laptop', ...x } });
+/** An exercise on Linux. */
+export const linux = (x: Partial<LinuxWorld> & Omit<Exercise, 'kind' | 'name' | keyof LinuxWorld>): Exercise => ({ kind: 'linux', name: 'laptop', ...x }) as Exercise;
+/** The same as a task: it is done when all goals are reached. */
+export const cli = (q: string, x: Exercise, why: string): Task => ({ t: 'do', q, x, why });
 
 export const per = (on: Record<Real, Note | Task>): Per => ({ t: 'per', on });
 
@@ -208,7 +248,7 @@ function fixed<T>(x: T): T {
   if (Array.isArray(x)) return x.map(fixed) as T;
   if (typeof x === 'function') return ((...a: unknown[]) => fixed((x as (...a: unknown[]) => unknown)(...a))) as T;
   if (!x || typeof x !== 'object') return x;
-  return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['code', 'src', 'html', 'css', 'js', 'svg'].includes(k) || (k === 'q' && 'db' in x && 'b' in x) ? v : fixed(v)])) as T;
+  return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['code', 'src', 'html', 'css', 'js', 'svg', 'x'].includes(k) || (k === 'q' && 'db' in x && 'b' in x) ? v : fixed(v)])) as T;
 }
 
 /**
@@ -225,7 +265,7 @@ export function subject(id: string, prof: Prof, written: (ClassPart | LabPart)[]
   /** New questions first, then the ones from class. */
   const exam = (key: string, title: string, paper: Paper, from: number, to: number, most: number) => {
     const some = classes.slice(from, to);
-    const pool = [...some.flatMap((k) => k.quiz ?? []), ...some.flatMap((k) => k.pages.filter((p): p is Task => p.t !== 'note' && p.t !== 'per'))];
+    const pool = [...some.flatMap((k) => k.quiz ?? []), ...some.flatMap((k) => k.pages.filter((p): p is Task => p.t !== 'note' && p.t !== 'per' && p.t !== 'do'))];
     const n = Math.min(most, Math.floor(pool.length * 0.75));
     const count = { 8: 'Eight', 9: 'Nine', 10: 'Ten', 15: 'Fifteen', 20: 'Twenty', 25: 'Twenty-five', 30: 'Thirty' }[n] ?? String(n);
     tests.push({ id: `${id}-${key}`, title, about: `${to - from === N ? 'Everything' : `Classes ${from + 1} to ${to}`}. ${count} questions.`, paper, pool: { from: pool, n } });

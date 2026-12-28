@@ -2,13 +2,15 @@
  * What a phone shows. For lessons in which the code makes a screen that cannot run in here: Android, Flutter, mockups.
  * Every part is a small piece of HTML, the looks are in theme.css under .phone.
  */
-import type { Block } from './types.ts';
+import type { Block, Screen } from './types.ts';
 
 const safe = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 /** One phone. */
 export const phone = (...parts: string[]): Block => ({ b: 'phone', screens: [{ html: parts.join('') }] });
 /** Two or three next to each other, each with a line below it. */
-export const phones = (...screens: [name: string, ...parts: string[]][]): Block => ({ b: 'phone', screens: screens.map(([name, ...parts]) => ({ name, html: parts.join('') })) });
+export const phones = (...screens: (Screen | [name: string, ...parts: string[]])[]): Block => ({ b: 'phone', screens: screens.map((s) => (Array.isArray(s) ? { name: s[0], html: s.slice(1).join('') } : s)) });
+/** A screen drawn with a pencil: a wireframe. For phones(). */
+export const sketch = (name: string, ...parts: string[]): Screen => ({ name, html: parts.join(''), sketch: true });
 
 /** The bar at the top. */
 export const bar = (title: string, right = ''): string => `<header><b>${safe(title)}</b><i>${safe(right)}</i></header>`;

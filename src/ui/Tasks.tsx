@@ -8,8 +8,9 @@ import { cut, holed, holedCode, plainLines, put, ran, type Holed, type Ran } fro
 import { useSave } from '../state/save.ts';
 import { Rich } from './bits.tsx';
 import { Blocks, Preview } from './Blocks.tsx';
-import { Lines, Out, Program, Toks } from './Code.tsx';
+import { Lines, Out, Program, Raw, Toks } from './Code.tsx';
 import { play } from './sound.ts';
+import { Term } from './Term.tsx';
 import { Result } from './Try.tsx';
 
 export type State = 'open' | 'right' | 'wrong' | 'shown';
@@ -59,6 +60,15 @@ function Output({ task, a, set, state, crossed, seed }: Props<'out', 'pick'>) {
     <>
       <Program src={task.src} out={false} />
       <Options n={all.length} order={order} a={a.i} set={(i) => set({ k: 'pick', i })} state={state} crossed={crossed} label={(i) => <pre className="screen">{all[i] || '(nothing)'}</pre>} />
+    </>
+  );
+}
+function SaysOut({ task, a, set, state, crossed, seed }: Props<'says', 'pick'>) {
+  const order = useMemo(() => shuffled(task.options.map((_, i) => i), seeded(seed)), [task, seed]);
+  return (
+    <>
+      <Raw code={task.code} paint={task.paint} />
+      <Options n={task.options.length} order={order} a={a.i} set={(i) => set({ k: 'pick', i })} state={state} crossed={crossed} label={(i) => <pre className="screen">{task.options[i] || '(nothing)'}</pre>} />
     </>
   );
 }
@@ -347,7 +357,11 @@ function Match({ task, a, set, state, seed }: Props<'match', 'match'>) {
   );
 }
 
-const VIEWS = { pick: Pick, out: Output, value: Value, fill: Fill, fillraw: FillRaw, bug: Bug, order: Order, sort: Sort, match: Match } as unknown as Record<Task['t'], (p: Props<Task['t'], Answer['k']>) => ReactNode>;
+function Do({ task, a, set, state }: Props<'do', 'typed'>) {
+  return <Term x={task.x} lines={a.lines} set={(lines) => set({ ...a, lines })} over={state === 'right' || state === 'shown'} help={a.help} onHelp={(help) => set({ ...a, help })} />;
+}
+
+const VIEWS = { pick: Pick, out: Output, says: SaysOut, value: Value, fill: Fill, fillraw: FillRaw, bug: Bug, order: Order, sort: Sort, match: Match, do: Do } as unknown as Record<Task['t'], (p: Props<Task['t'], Answer['k']>) => ReactNode>;
 
 export function TaskView({ task, a, set, state = 'open', exam = false, salt = 0, crossed = [] }: { task: Task; a: Answer; set: (a: Answer) => void; state?: State; exam?: boolean; salt?: number; crossed?: number[] }) {
   const View = VIEWS[task.t];

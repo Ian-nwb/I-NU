@@ -1,4 +1,4 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { say } from '../content/words.ts';
 import { useSave } from '../state/save.ts';
 import { inuSvg, shieldSvg, type Mood } from './crest.ts';
@@ -61,11 +61,39 @@ export function Rich({ t }: { t: string }) {
   const { lang } = useSave();
   return <>{rich(say(t, lang))}</>;
 }
+/** A long address, a path or a call without marks. */
+const ADDRESS = /(?=\S{10})\S*(?:[A-Za-z0-9][./\\=:(@_][A-Za-z0-9]|@[A-Z])/;
 function rich(t: string): ReactNode[] {
-  return t.split(/(\*\*.+?\*\*|`[^`]+`)/g).map((x, i) => (x.startsWith('**') ? <strong key={i}>{rich(x.slice(2, -2))}</strong> : x.startsWith('`') && x.length > 1 ? <code key={i}>{breaks(x.slice(1, -1))}</code> : x));
+  return t.split(/(\*\*.+?\*\*|`[^`]+`)/g).map((x, i) => (x.startsWith('**') ? <strong key={i}>{rich(x.slice(2, -2))}</strong> : x.startsWith('`') && x.length > 1 ? <code key={i}>{breaks(x.slice(1, -1))}</code> : ADDRESS.test(x) ? <Fragment key={i}>{breaks(x)}</Fragment> : x));
 }
-/** Code in a sentence may break after a dot or a bracket, before it breaks in the middle of a word. */
-const breaks = (t: string): ReactNode[] => t.split(/(?<=[.(,/])/).flatMap((x, i) => (i ? [<wbr key={i} />, x] : [x]));
+/** Options like --staged stay in one piece. The browser would break them after the first line. */
+export const options = (t: string): ReactNode[] =>
+  t.split(/((?<=^|\s)-\S{1,24}(?=\s|$))/).map((x, i) =>
+    i % 2 ? (
+      <span key={i} className="nb">
+        {x}
+      </span>
+    ) : (
+      x
+    ),
+  );
+/** Long code stays in one piece as long as it fits into a line. Otherwise it breaks after a dot or a bracket, and long names between their parts, before it breaks in the middle of a word. */
+const breaks = (t: string): ReactNode[] =>
+  t.split(/(?<=\s)/).flatMap((w, k) => {
+    if (w.length < 10 || /^-/.test(w)) return options(w).map((x) => (typeof x === 'string' ? x : { ...(x as ReactElement), key: `o${k}` }));
+    const word = w.trimEnd();
+    const parts = word.split(word.length > 16 ? /(?<=.[.(,/=\\:?&])/ : /(?<=.[(,/=\\:?&])|(?<=.\.)(?![A-Za-z]{1,4}\W*$)/).flatMap((x) => (x.length > 10 ? x.split(/(?<=_)|(?<=[a-z])(?=[A-Z])/) : [x]));
+    if (parts.length < 2) return [w];
+    const inner = parts.flatMap((x, i) => (i ? [<wbr key={`${k}.${i}`} />, x] : [x]));
+    // An address that is longer than a line anyway flows with the text.
+    if (word.length > 26) return [...inner, w.slice(word.length)];
+    return [
+      <span key={k} className="word">
+        {inner}
+      </span>,
+      w.slice(word.length),
+    ];
+  });
 
 export const Inu = ({ mood = 'happy', cap, size = 56, does }: { mood?: Mood; cap?: boolean; size?: number; /** jump, tilt or dance */ does?: 'jump' | 'tilt' | 'dance' }) => <span className={`inu ${mood}${does ? ` ${does}` : ''}`} style={{ width: size }} dangerouslySetInnerHTML={{ __html: inuSvg(mood, cap) }} />;
 export const Shield = ({ size = 40 }: { size?: number }) => <span className="shield" style={{ width: size }} dangerouslySetInnerHTML={{ __html: shieldSvg(size) }} />;

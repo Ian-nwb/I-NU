@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { best, blank, judge, outputs, ready, seeded } from '../src/content/judge.ts';
-import { blocksOf, isTask, pagesOf, programs } from '../src/content/collect.ts';
+import { blocksOf, exercises, isTask, pagesOf, programs, sessions } from '../src/content/collect.ts';
 import initSqlJs from 'sql.js';
 import { ask } from '../src/content/ask.ts';
 import { COURSES, load } from '../src/content/courses.ts';
@@ -10,6 +10,7 @@ import { MAKERS } from '../src/content/fop/tests.ts';
 import { forLang, type Page, type Task } from '../src/content/types.ts';
 import { LANG, ORDER, say, VARS } from '../src/content/words.ts';
 import { runAsm } from '../src/lang/cpu.ts';
+import { far, linesOf, machine, play, typed } from '../src/lang/term.ts';
 import { cut, holed, holedCode, plainLines, put, ran } from '../src/lang/variants.ts';
 import type { Real } from '../src/state/save.ts';
 
@@ -23,6 +24,10 @@ function check(t: Task, where: string, lang: Real): void {
   if (t.t === 'pick') {
     expect.soft(new Set(t.options.map((o) => say(o, lang))).size, at).toBe(t.options.length);
     expect.soft(t.options.length, at).toBeGreaterThanOrEqual(2);
+  }
+  if (t.t === 'says') {
+    expect.soft(t.options.length, at).toBeGreaterThanOrEqual(3);
+    expect.soft(new Set(t.options).size, at).toBe(t.options.length);
   }
   if (t.t === 'out') {
     expect.soft(ran(t.src, lang).error, `${at}\n${t.src}`).toBeUndefined();
@@ -84,7 +89,7 @@ describe.each([...COURSES.values()].map((c) => [SUBJECT.get(c.id)!.title, c] as 
     const prose = (p: Page, lang: Real): string[] => {
       const q = forLang(p, lang);
       const own = q.t === 'note' ? [q.title] : [q.q, q.why, ...(q.t === 'pick' ? q.options : [])];
-      return [...own, ...blocksOf(p, lang).filter((b) => !['raw', 'code', 'sql', 'try', 'web'].includes(b.b)).flatMap(texts)];
+      return [...own, ...blocksOf(p, lang).filter((b) => !['raw', 'code', 'sql', 'try', 'web', 'shell', 'session'].includes(b.b)).flatMap(texts)];
     };
     for (const { where, page } of pagesOf(COURSE)) for (const lang of ORDER) for (const t of prose(page, lang)) for (const m of t.matchAll(/\{([a-z]+)\}/g)) if (!known.has(m[1]!)) expect.soft(m[0], `${where}: ${t}`).toBe('a known word');
   });
@@ -155,6 +160,25 @@ describe.each([...COURSES.values()].map((c) => [SUBJECT.get(c.id)!.title, c] as 
   test('text that may not wrap is short enough for a phone', () => {
     const all = [...pagesOf(COURSE), ...COURSE.classes.flatMap((c) => (c.quiz ?? []).filter((x) => typeof x !== 'function').map((page) => ({ where: `${c.id} quiz`, page: page as Page })))];
     for (const { where, page } of all) for (const lang of ORDER) for (const b of blocksOf(page, lang)) if (b.b === 'raw' && b.paint === 'txt') for (const l of b.code.split('\n')) expect.soft(l.length, `${where}: ${l}`).toBeLessThanOrEqual(42);
+  });
+  test('exercises at a command line can be done, and are not done before', () => {
+    for (const { where, x } of exercises(COURSE)) {
+      if (x.goals.length) expect.soft(far(x, []), `${where} is done before it begins`).toBeLessThan(1);
+      expect.soft(x.goals.length ? play(x, []).done.every(Boolean) : false, where).toBe(false);
+      const { log, done } = play(x, linesOf(x.way));
+      done.forEach((d, i) => expect.soft(d, `${where}, the solution does not reach: ${x.goals[i]![0]}`).toBe(true));
+      for (const l of log) expect.soft(l.out, `${where}: ${l.prompt}${l.line}`).not.toMatch(/% (Invalid|Incomplete|Ambiguous|There is|First|OSPF:|This is|Bad)|command not found|^(fatal|usage|bash|error: (pathspec|unknown))/m);
+    }
+  });
+  test('what is said about Linux and Git is what they say', () => {
+    for (const { where, x, lines, right } of sessions(COURSE)) {
+      const log = typed(machine({ kind: 'linux', ...x }), linesOf(lines));
+      if (right !== undefined) expect.soft(log[log.length - 1]?.out ?? '', `${where}:\n${lines}`).toBe(right);
+      else if (!x.oops) for (const l of log) expect.soft(l.out, `${where}: ${l.line}`).not.toMatch(/command not found|^(fatal|error|bash|usage|CONFLICT)[: ]/m);
+    }
+  });
+  test('toys are programs without spelling mistakes', () => {
+    for (const { where, page } of pagesOf(COURSE)) for (const b of blocksOf(page, 'java')) if (b.b === 'toy') expect.soft(() => new Function(b.js), where).not.toThrow();
   });
   test('titles are plain text', () => {
     for (const c of COURSE.classes) expect.soft(c.title + c.goal, c.id).not.toMatch(/`|\*\*/);

@@ -178,6 +178,7 @@ strong {
   font-weight: 750;
 }
 code {
+  hyphens: none;
   font-family: var(--mono);
   font-size: 0.93em;
   background: var(--paper-2);
@@ -628,6 +629,7 @@ code {
 }
 .sheet h2 {
   font-size: 1.45rem;
+  overflow-wrap: anywhere;
 }
 .sheet h3 {
   font-size: 1.1rem;
@@ -1018,6 +1020,13 @@ code {
   hyphens: auto;
   border-bottom: 1px solid var(--line);
 }
+.table td:first-child {
+  hyphens: manual;
+}
+.table td:first-child code {
+  overflow-wrap: normal;
+  word-break: normal;
+}
 .table th {
   font-weight: 700;
   border-bottom: 2px solid var(--ink-2);
@@ -1287,6 +1296,12 @@ code {
   color: #3a4160;
   font-size: 0.85rem;
 }
+.browser.bare {
+  border-color: var(--line);
+}
+.browser.bare figcaption {
+  display: none;
+}
 .browser figcaption i {
   width: 0.6rem;
   height: 0.6rem;
@@ -1317,6 +1332,9 @@ code {
   align-items: center;
   padding: 0.3rem 0;
 }
+.graph > .beside {
+  column-gap: calc(1.5rem - var(--cols, 2) * 0.24rem);
+}
 .graph svg {
   position: absolute;
   inset: 0;
@@ -1345,7 +1363,7 @@ code {
   overflow-wrap: anywhere;
 }
 .graph > div > div > span {
-  padding: 0.4rem 0.35rem;
+  padding: 0.4rem calc(0.5rem - var(--cols, 2) * 0.09rem);
   white-space: pre-line;
 }
 .graph > div > div > span + span {
@@ -1377,6 +1395,56 @@ code {
 .graph .k-db {
   border-radius: 50% 50% 50% 50% / 14px 14px 14px 14px;
   background: var(--paper-2);
+}
+.graph .k-oval {
+  border-radius: 50%;
+  padding: 0.3rem 0.35rem;
+}
+.graph .k-store {
+  border-width: 2px 0 2px 7px;
+  border-radius: 0;
+  background: var(--paper-2);
+}
+.graph .k-ask {
+  border: 0;
+  border-radius: 0;
+  padding: 0.95rem 0.5rem;
+  background: var(--gold);
+  color: var(--gold-ink);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.graph .k-actor {
+  justify-self: center;
+  border: 0;
+  background: none;
+}
+.graph .k-actor::before {
+  content: '';
+  width: 2rem;
+  height: 3.1rem;
+  margin: 0 auto -0.2rem;
+  background: var(--ink);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 50' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Ccircle cx='16' cy='9' r='7'/%3E%3Cpath d='M16 16v17M3 22h26M16 33L5 48M16 33l11 15'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.graph :is(.k-start, .k-end, .k-bar) span {
+  display: none;
+}
+.graph :is(.k-start, .k-end) {
+  justify-self: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.graph .k-end {
+  background: radial-gradient(var(--ink) 48%, var(--paper) 52%);
+}
+.graph .k-bar {
+  height: 0.5rem;
+  border: 0;
+  border-radius: 2px;
+  background: var(--ink);
 }
 .graph em {
   position: absolute;
@@ -1724,6 +1792,8 @@ blockquote .in {
 }
 .phone .wait {
   display: grid;
+  height: auto;
+  background: none;
   place-items: center;
   gap: 0.5em;
   padding: 1.2em 0;
@@ -1761,6 +1831,38 @@ blockquote .in {
 .phone .box.s {
   background: #dcdfe9;
   color: #1b1d29;
+}
+
+/* A wireframe: pencil on paper, so that nobody talks about the colors. */
+.phone.sketch {
+  border: 2.5px solid #5b606e;
+  border-radius: 15px 18px 14px 19px;
+  background: #fdfdfb;
+  color: #3b3f4a;
+  font-family: Kalam, cursive;
+  filter: grayscale(1);
+}
+.phone.sketch header {
+  background: none;
+  color: #3b3f4a;
+  border-bottom: 2px solid #5b606e;
+}
+.phone.sketch :is(button, button.line, button.red) {
+  border: 2px solid #5b606e;
+  border-radius: 9px 12px 8px 13px;
+  background: #fff;
+  color: #3b3f4a;
+}
+.phone.sketch :is(.box, .box.r, .box.g, .box.s) {
+  border: 2px solid #5b606e;
+  background: repeating-linear-gradient(-45deg, #fff 0 7px, #dfe1e6 7px 8.5px);
+  color: #2b2e37;
+}
+.phone.sketch .fab {
+  border: 2px solid #5b606e;
+  background: #fff;
+  color: #3b3f4a;
+  box-shadow: none;
 }
 
 /* Charts, curves and circles, in the colors of the theme. */
@@ -4265,4 +4367,398 @@ label.pick input {
     animation: none !important;
     transition: none !important;
   }
+}
+.toy {
+  padding: 0.8rem 0.4rem 0.4rem;
+}
+.toy figcaption {
+  padding: 0 0.4rem;
+}
+.toy iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+/* A command line that really answers. */
+.console {
+  display: grid;
+  gap: 0.6rem;
+}
+.console .tty {
+  container-type: inline-size;
+  max-height: min(46dvh, 24rem);
+  min-height: 9rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--board-3);
+  color: var(--chalk);
+  border-radius: 8px;
+  padding: 0.65rem 0.7rem;
+  font: 480 0.84rem/1.45 var(--mono);
+  user-select: text;
+}
+.console .tty p {
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.console .tty :is(p, label) > span:first-child {
+  color: var(--gold);
+  white-space: pre;
+}
+.console pre {
+  font: inherit;
+  font-size: min(0.84rem, calc(100cqw / (var(--n) * 0.65)));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 6;
+  color: var(--chalk-2);
+}
+/* Wide tables like `ps aux`: one can push them to the left. */
+.console pre.push {
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 1.6rem), transparent);
+}
+.console pre.push div:first-child::after {
+  content: '';
+  padding-right: 1.6rem;
+}
+.console pre.bad,
+.console pre .bad {
+  color: #ff9fac;
+}
+.console pre b {
+  font-weight: inherit;
+}
+.console pre .ok {
+  color: #7fe0a8;
+}
+.console pre .dim {
+  color: #9aa7cf;
+}
+.console pre .gold {
+  color: var(--gold);
+}
+.console pre .info {
+  color: #8fd0ff;
+}
+.console pre .strong {
+  color: #fff;
+  font-weight: 700;
+}
+.console.still .tty {
+  max-height: none;
+  min-height: 0;
+}
+.console figcaption {
+  font-size: 0.92rem;
+  color: var(--ink-2);
+}
+.console .rare {
+  display: flex;
+  gap: 0.3rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.console .rare button {
+  flex: 1 0 2.4rem;
+  min-height: 2.5rem;
+  text-align: center;
+  border-radius: 7px;
+  background: var(--paper-2);
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+  font: 650 1rem var(--mono);
+}
+.nano {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border-radius: 8px;
+  background: var(--board-3);
+  color: var(--chalk);
+}
+.nano > b {
+  font: 650 0.86rem var(--mono);
+  color: var(--gold);
+}
+.nano textarea {
+  width: 100%;
+  resize: vertical;
+  border: 0;
+  border-radius: 6px;
+  padding: 0.5rem;
+  background: #0b1026;
+  color: #fff;
+  font: 480 max(0.86rem, 16px) / 1.45 var(--mono);
+}
+.nano > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.nano button {
+  min-height: 2.75rem;
+  border-radius: 8px;
+  text-align: center;
+  background: var(--board-2);
+  color: var(--chalk);
+  font-weight: 700;
+}
+.nano .go {
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+/* The commits of Git: dots and lines on the left, names and messages on the right. */
+.commits {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.35rem;
+  padding: 0.35rem 0.45rem;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.commits p {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+}
+.commits svg path {
+  fill: none;
+  stroke-width: 3;
+}
+.commits svg circle {
+  stroke-width: 2.5;
+}
+.commits ol {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nb {
+  white-space: nowrap;
+}
+.word {
+  display: inline-block;
+  max-width: calc(100% - 0.75em);
+}
+.commits li {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 0 0.3rem;
+  margin: 0;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.commits li::before {
+  content: none;
+}
+.commits li b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 0.45rem;
+  border-radius: 99px;
+  background: var(--paper-2);
+  border: 1.5px solid var(--line);
+  font-size: 0.78rem;
+}
+.commits li .head {
+  background: var(--gold);
+  border-color: var(--gold-2);
+  color: var(--gold-ink);
+}
+.commits li .tag {
+  border-radius: 4px;
+  background: var(--ok-bg);
+}
+.commits li .far {
+  border-style: dashed;
+}
+.commits li span {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.commits li hr {
+  flex: 0 0 100%;
+  height: 0;
+  margin: 0;
+  border: 0;
+}
+.commits li code {
+  margin-left: auto;
+  background: none;
+  padding: 0;
+  font-size: 0.74rem;
+  color: var(--ink-2);
+}
+.console label {
+  display: flex;
+  align-items: baseline;
+}
+.console input {
+  flex: 1;
+  min-width: 6rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: #fff;
+  caret-color: var(--gold);
+  font: inherit;
+  /* Below 16 pixels, some phones zoom in when the keyboard opens. */
+  font-size: max(0.84rem, 16px);
+}
+.console .keys {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.4rem;
+}
+.console .keys button {
+  min-height: 2.75rem;
+  padding: 0;
+  text-align: center;
+  border-radius: 8px;
+  background: var(--board-2);
+  color: var(--chalk);
+  font: 600 0.95rem var(--mono);
+}
+.console .keys button:disabled {
+  opacity: 0.45;
+}
+.console .keys .go {
+  background: var(--gold);
+  color: var(--gold-ink);
+  font-family: var(--text);
+  font-weight: 750;
+}
+.console .goals {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0;
+  list-style: none;
+}
+.console .goals li {
+  display: grid;
+  grid-template-columns: 1.45rem 1fr;
+  gap: 0.55rem;
+  margin: 0;
+}
+.console .goals li::before {
+  content: none;
+}
+.console .goals li i {
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 2px solid var(--ink-2);
+  border-radius: 5px;
+}
+.console .goals li.on i {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--paper);
+}
+.console .goals li.on span {
+  color: var(--ok);
+}
+/* True from the beginning, and it has to stay so. */
+.console .goals li.stay i {
+  border-style: dashed;
+}
+.console .goals li.stay.on i {
+  background: none;
+  color: var(--ok);
+}
+.console .goals li.stay.on span {
+  color: var(--ink-2);
+}
+.console .way {
+  display: grid;
+  gap: 0.3rem;
+}
+.console .way button {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.7rem;
+  text-align: left;
+  border-radius: 6px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font: 550 0.86rem/1.35 var(--mono);
+  overflow-wrap: anywhere;
+}
+.console .row2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.console .again {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  color: var(--link);
+  font-weight: 650;
+}
+
+/* A conversation with a language model. */
+.chat {
+  display: grid;
+  gap: 0.5rem;
+}
+.chat p {
+  justify-self: start;
+  max-width: 94%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 14px 14px 14px 3px;
+  background: var(--paper-2);
+  border: 1.5px solid var(--line);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.chat small {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.chat .you {
+  justify-self: end;
+  border-radius: 14px 14px 3px 14px;
+  background: var(--gold-soft, #fff3cf);
+  border-color: var(--gold);
+}
+:root[data-theme='night'] .chat .you {
+  background: #4a3a10;
+}
+.chat .system {
+  justify-self: stretch;
+  max-width: none;
+  border-radius: 6px;
+  border-style: dashed;
+  background: none;
+}
+.chat .tool {
+  margin-left: 1.1rem;
+  border-radius: 6px;
+  font: 500 0.88rem/1.45 var(--mono);
+  background: var(--board);
+  border-color: var(--board);
+  color: var(--chalk);
+}
+.chat .tool small {
+  color: var(--chalk-2);
 }

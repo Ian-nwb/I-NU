@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { COURSES, courseOf, load, OPEN, TAUGHT } from '../src/content/courses.ts';
 import { ORDER, SUBJECT, SUBJECTS } from '../src/content/curriculum.ts';
+import { colorOf, iconOf, paperOf } from '../src/ui/covers.ts';
 import { NAMES, SCENES } from '../src/content/scenes.ts';
 import { done, grade, gwa, next, open, PASS, points, remark } from '../src/state/grades.ts';
 import { attended, bookmark, change, dropOut, EMPTY, fromText, getSave, graded, setPhoto, toText } from '../src/state/save.ts';
@@ -83,6 +84,9 @@ describe('Transfer credentials', () => {
 describe('The curriculum', () => {
   test('every subject once, and nothing needs something that comes later', () => {
     expect(new Set(SUBJECTS.map((s) => s.id)).size).toBe(SUBJECTS.length);
+    // Without a cover, the page with the notebooks stays empty.
+    for (const { id } of SUBJECTS) expect.soft([/^#/.test(colorOf(id)), /^M/.test(iconOf(id)), paperOf(id).backgroundImage.length > 99], id).toEqual([true, true, true]);
+    expect.soft(new Set(SUBJECTS.map((s) => iconOf(s.id))).size).toBe(SUBJECTS.length);
     // Whoever moves subjects around may leave one out, but not put one in twice.
     expect(ORDER.flat(2).length).toBe(SUBJECTS.length);
     expect(SUBJECTS.filter((s) => s.minor).map((s) => s.id)).toEqual(['ite']);
