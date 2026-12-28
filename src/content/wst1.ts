@@ -244,7 +244,7 @@ input { font-size: 16px }`),
       ),
       fillweb('Make only the prices red, not everything.', 'css', `[[.price|p|#price]] {
   color: [[crimson|3px]];
-}`, 'A dot for a class. p would hit both paragraphs, # looks for an id that does not exist.', { html: '<p>Lugaw</p>\n<p class="price">35 pesos</p>', h: 100 }),
+}`, 'A dot for a class. p would hit both paragraphs, # looks for an id that does not exist.', { html: '<p>Lugaw</p>\n<p class="price">35 pesos</p>', h: 124 }),
       note(
         'The box',
         'Every element is a box. Even a single word. From the inside to the outside: content, **padding**, border, **margin**.',
@@ -277,7 +277,7 @@ input { font-size: 16px }`),
         careful('`!important` beats everything. It is like shouting in a meeting. It works, and from then on everybody has to shout. Better write a more precise selector.'),
       ),
       fillweb('The link should be white. Which selector is strong enough?', 'css', `nav a { color: gray }
-[[nav .on|a]] { color: white }`, 'nav .on has a class and beats nav a. A single a would lose, although it stands further down.', { html: '<style>nav{background:#23408f;padding:12px}</style><nav><a class="on">Home</a> <a>Menu</a></nav>', h: 70 }),
+[[nav .on|a]] { color: white }`, 'nav .on has a class and beats nav a. A single a would lose, although it stands further down.', { html: '<style>nav{background:#23408f;padding:12px}</style><nav><a class="on">Home</a> <a>Menu</a></nav>', h: 76 }),
       note(
         'Block, inline, and gone',
         table(['display', 'Behaves like', 'Who by default'], ['`block`', 'takes the whole line', 'p, h1, div'], ['`inline`', 'flows in the text, width does not work', 'a, strong, span'], ['`inline-block`', 'flows, but has width and height', 'button'], ['`none`', 'is gone, takes no space', '']),
@@ -350,7 +350,7 @@ a { color: var(--main) }`),
         'The color stands in **one** place. The customer wants green? One line. You will love this on the day when he wants it.',
       ),
       fillweb('Use the variable.', 'css', `:root { [[--brand|brand]]: teal }
-h2 { color: [[var(--brand)|--brand]] }`, 'Two dashes at the front when you define it, and var( ) when you use it.', { html: '<h2>Karinderya</h2>', h: 70 }),
+h2 { color: [[var(--brand)|--brand]] }`, 'Two dashes at the front when you define it, and var( ) when you use it.', { html: '<h2>Karinderya</h2>', h: 100 }),
       match('What makes text easier to read?', { 'Lines are too long': 'max-width: 65ch', 'Lines stick together': 'line-height: 1.6', 'Gray on gray': 'more contrast', 'Letters stay small although the person wants them big': 'rem instead of px' }, 'Good typography is not noticed. Bad typography is noticed by everybody, without being able to say why.'),
     ],
     ['hsl: hue, strength, lightness.', 'Contrast of at least 4.5 to 1.', 'At least 16 px, line-height 1.6, 65 letters per line.', 'rem respects what the person has set.', 'Variables: --name and var(--name).'],
@@ -395,7 +395,7 @@ i { background: #23408f; color: #fff; padding: 6px 14px; border-radius: 4px; fon
   display: [[flex|block]];
   justify-content: [[space-between|center]];
   align-items: [[center|stretch]];
-}`, 'Along the row: all space in between. Across: in the middle.', { html: '<style>header{background:#7a1526;color:#fff;padding:12px}b{font-size:24px}</style><header><b>Rosa</b><span>Menu</span></header>', h: 80 }),
+}`, 'Along the row: all space in between. Across: in the middle.', { html: '<style>header{background:#7a1526;color:#fff;padding:12px}b{font-size:24px}</style><header><b>Rosa</b><span>Menu</span></header>', h: 88 }),
       note(
         'The famous question',
         '“How do I center a div?” Millions of people have typed that into Google. Here is the answer:',
@@ -594,7 +594,7 @@ body { background: #eef3fa }`, 262),
   display: grid;
   grid-template-columns: repeat([[auto-fit|3]], minmax([[110px|1fr]], 1fr));
   gap: 10px;
-}`, 'On the phone two next to each other, on the laptop eight. One line.', { html: '<style>article{background:#dfe8f5;padding:16px;border-radius:8px}</style><div class="menu"><article>Lugaw</article><article>Goto</article><article>Arroz caldo</article></div>', h: 140 }),
+}`, 'On the phone two next to each other, on the laptop eight. One line.', { html: '<style>article{background:#dfe8f5;padding:16px;border-radius:8px}</style><div class="menu"><article>Lugaw</article><article>Goto</article><article>Arroz caldo</article></div>', h: 150 }),
     pick('A dish is called “Ginataang bilo-bilo with extra langka”. What happens in your card?', ['The title wraps, the card grows, everything stays in place', 'The text runs out of the card', 'The button disappears', 'The page breaks'], 'Because you have not given it a fixed height. **Never** give boxes with text a fixed height.'),
     pick('Test with the keyboard: Tab. What must you see?', ['A clear frame around the button', 'Nothing', 'A new page', 'The title gets bigger'], 'Never write `outline: none` without a replacement. Some people only have the keyboard.'),
     order('What was your way?', ['HTML that says what it is', 'The big box', 'Space inside', 'Arranging', 'Testing with long text and keyboard'], 'Always from the outside to the inside, and the meaning before the looks.'),

@@ -31,6 +31,7 @@ const FILES: Record<string, () => Promise<Course>> = {
   git: () => import('./git.ts').then((m) => m.default),
   os: () => import('./os.ts').then((m) => m.default),
   aip: () => import('./aip.ts').then((m) => m.default),
+  hci: () => import('./hci.ts').then((m) => m.default),
 };
 /** Which subjects can be opened. */
 export const OPEN = new Set(Object.keys(FILES));

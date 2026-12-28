@@ -120,8 +120,8 @@ export const twins: Block = toy(
   'Prompt B is really better: right in 85 of 100 cases, and A only in 78. Do your tests notice it?',
   `${slide('n', 'Test cases', 10, 400, 20, '', 10)}<div id="b"></div><p class="say" id="t"></p><div class="bar"><button type="button" id="g">Test again</button></div>`,
   `
-let r=null,old=0;const hit=(p,n)=>{let k=0;for(let i=0;i<n;i++)if(Math.random()<p)k++;return k};
-draw=()=>{const n=v('n');if(!r||old!==n){old=n;r=[hit(.78,n),hit(.85,n)]}let bad=0;for(let i=0;i<700;i++)if(hit(.78,n)>=hit(.85,n))bad++;bad=Math.round(bad/7);$('#b').innerHTML=r.map((k,i)=>'<p>Prompt '+'AB'[i]+': <b>'+k+' of '+n+'</b>, '+Math.round(k/n*100)+'%</p><div><i style="width:'+k/n*100+'%;background:'+color(i?'draw-blue':'draw-red')+'"></i></div>').join('');const w=r[1]>r[0],t=$('#t');t.className='say '+(w?'good':'wrong');t.textContent=(w?'This time B wins.':r[1]===r[0]?'A draw.':'This time A wins, although it is worse!')+' With '+n+' cases, the better one does not win in about '+bad+' of 100 tries.'};
+let r=null,old=0,bad=0;const hit=(p,n)=>{let k=0;for(let i=0;i<n;i++)if(Math.random()<p)k++;return k};
+draw=()=>{const n=v('n');if(!r||old!==n){old=n;r=[hit(.78,n),hit(.85,n)];bad=0;for(let i=0;i<700;i++)if(hit(.78,n)>=hit(.85,n))bad++;bad=Math.round(bad/7)}$('#b').innerHTML=r.map((k,i)=>'<p>Prompt '+'AB'[i]+': <b>'+k+' of '+n+'</b>, '+Math.round(k/n*100)+'%</p><div><i style="width:'+k/n*100+'%;background:'+color(i?'draw-blue':'draw-red')+'"></i></div>').join('');const w=r[1]>r[0],t=$('#t');t.className='say '+(w?'good':'wrong');t.textContent=(w?'This time B wins.':r[1]===r[0]?'A draw.':'This time A wins, although it is worse!')+' With '+n+' cases, the better one does not win in about '+bad+' of 100 tries.'};
 $('#g').onclick=()=>{r=null;draw()}`,
   '#b p{margin:8px 0 3px}#b div{height:17px;border-radius:8px;background:var(--paper-2);overflow:hidden}#b i{display:block;height:100%}#t{min-height:5.6em}',
 );

@@ -16,12 +16,13 @@ export function Preview({ html, css = '', js, h, bare }: { html: string; css?: s
   const id = useId();
   const [tall, setTall] = useState(h ?? 60);
   useEffect(() => {
-    if (h) return;
-    const f = (e: MessageEvent) => (e.data as { id?: string } | null)?.id === id && setTall(Math.min(640, Math.max(28, (e.data as { h: number }).h)));
+    // A page with a height of its own can be scrolled. A drawing cannot, so it grows until everything fits.
+    if (h && !bare) return;
+    const f = (e: MessageEvent) => (e.data as { id?: string } | null)?.id === id && setTall(Math.min(640, Math.max(h ?? 28, (e.data as { h: number }).h)));
     addEventListener('message', f);
     return () => removeEventListener('message', f);
-  }, [id, h]);
-  const doc = `<!DOCTYPE html><meta name="viewport" content="width=device-width"><style>body{margin:0;padding:12px;font:16px/1.4 system-ui,sans-serif;color:#161d33;background:#fff;overflow:${h ? 'auto' : 'hidden'}}</style><style>${css}</style>${html}${js ? `<script>${js}</script>` : ''}<script>onsubmit=e=>e.preventDefault();new ResizeObserver(()=>parent.postMessage({id:${JSON.stringify(id)},h:Math.ceil(document.documentElement.getBoundingClientRect().height)},'*')).observe(document.documentElement)</script>`;
+  }, [id, h, bare]);
+  const doc = `<!DOCTYPE html><meta name="viewport" content="width=device-width"><style>body{margin:0;padding:12px;font:16px/1.4 system-ui,sans-serif;color:#161d33;background:#fff;overflow:${h && !bare ? 'auto' : 'hidden'}}</style><style>${css}</style>${html}${js ? `<script>${js}</script>` : ''}<script>onsubmit=e=>e.preventDefault();new ResizeObserver(()=>parent.postMessage({id:${JSON.stringify(id)},h:Math.ceil(document.documentElement.getBoundingClientRect().height)},'*')).observe(document.documentElement)</script>`;
   return (
     <figure className={`browser${bare ? ' bare' : ''}`}>
       <figcaption>
@@ -255,7 +256,7 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
               <div key={i} className="chat">
                 {b.says.map(([who, t], k) => (
                   <p key={k} className={who}>
-                    <small>{{ you: 'You', ai: 'AI', system: 'System', tool: 'Tool' }[who]}</small>
+                    <small>{who === 'ai' ? 'AI' : who[0]!.toUpperCase() + who.slice(1)}</small>
                     <Rich t={t} />
                   </p>
                 ))}

@@ -52,8 +52,9 @@ An app for Android that also runs in the browser. It works completely offline an
 | 3 | **Project Management** | 12 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
 | 3 | **Systems Analysis and Design** | 13 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
 | 3 | **Information Assurance and Security** | 14 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 3 | **Introduction to Human-Computer Interaction** | 15 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
 
-The other 8 subjects are on the campus already, with syllabus and professor, and open one after the other. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
+The other 7 subjects are on the campus already, with syllabus and professor, and open one after the other. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
 
 ## Install it
 

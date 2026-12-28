@@ -199,8 +199,13 @@ must(saved === 'ok' && /test/.test(shell('content', 'query', '--uri', 'content:/
 const shared = await app.js(`Capacitor.nativePromise('Picture', 'share', { name: 'test.png', data: '${dot}', title: 'Test' }).then(() => 'ok', (e) => e.message)`);
 await wait(2500);
 must(shared === 'ok' && /ChooserActivity|ResolverActivity|intentresolver/i.test(shell('dumpsys', 'activity', 'activities')), `and in the list of other apps (${shared})`);
-shell('input', 'keyevent', 'KEYCODE_BACK');
-await wait(1200);
+// The list closes when it wants to: on a slow computer, that can take a while.
+const inFront = () => shell('dumpsys', 'activity', 'activities').split('\n').some((l) => /ResumedActivity/.test(l) && l.includes(appId));
+for (let i = 0; i < 10 && !inFront(); i++) {
+  shell('input', 'keyevent', 'KEYCODE_BACK');
+  await wait(1500);
+}
+await wait(700);
 
 await app.touch('.slip .btn');
 await app.until(`!!document.querySelector('.chalkboard')`, 'a touch opens the first class');
@@ -209,7 +214,7 @@ shot('6-class');
 shell('input', 'keyevent', 'KEYCODE_BACK');
 await wait(800);
 must(await app.js(`!document.querySelector('.chalkboard')`), 'the back button of the phone closes the class');
-must(shell('dumpsys', 'activity', 'activities').split('\n').some((l) => /ResumedActivity/.test(l) && l.includes(appId)), 'and the app is still open');
+must(inFront(), 'and the app is still open');
 
 const CLASSES = 5;
 for (let i = 0; i < CLASSES; i++) {

@@ -438,7 +438,7 @@ console.log(data.[[city|text]]);`, 'parse reads, stringify writes.', { out: 'Ceb
       fillweb('The focus has to be visible.', 'css', `button:[[focus-visible|hover]] {
   [[outline|color]]: 3px solid darkorange;
   outline-offset: 2px;
-}`, 'focus-visible: only if somebody comes with the keyboard. So the mouse people are not disturbed by it, and there is no reason anymore to remove it.', { html: '<p>Press Tab, if you have a keyboard:</p><button>Order</button>', h: 110 }),
+}`, 'focus-visible: only if somebody comes with the keyboard. So the mouse people are not disturbed by it, and there is no reason anymore to remove it.', { html: '<p>Press Tab, if you have a keyboard:</p><button>Order</button>', h: 130 }),
       note(
         'Pictures and icons',
         table(['Situation', 'What to do'], ['photo that says something', '`alt="The team in front of the shop"`'], ['decoration', '`alt=""`'], ['chart', 'alt with the **statement**: “Sales doubled in May”, and the numbers as a table'], ['button only with an icon', '`<button aria-label="Close">✕</button>`']),

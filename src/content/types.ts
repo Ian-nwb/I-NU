@@ -29,7 +29,7 @@ export type Block =
   | { b: 'flow'; steps: [kind: 'start' | 'do' | 'ask' | 'io', text: string][] }
   | { b: 'row'; label: string; items: string[]; on?: number[] }
   /** A conversation with a language model. */
-  | { b: 'chat'; says: [who: 'you' | 'ai' | 'system' | 'tool', text: string][]; cap?: string }
+  | { b: 'chat'; says: [who: string, text: string][]; cap?: string }
   /** A question to a database, and what it answers. The database is one of those in db.ts. */
   | { b: 'sql'; q: string; db: string }
   /** A box to write in. It really runs: SQL, JavaScript or a web page. */
@@ -160,8 +160,8 @@ export const code = (src: string, cap?: string): Block => ({ b: 'code', src, out
 export const quiet = (src: string, cap?: string): Block => ({ b: 'code', src, out: false, cap });
 export const raw = (paint: Paint, code: string, more: { file?: string; out?: string; input?: string } = {}): Block => ({ b: 'raw', code, paint, ...more });
 export const said = (t: string): Block => ({ b: 'said', t });
-/** A conversation: chat('you: …', 'ai: …', 'system: …', 'tool: …') */
-export const chat = (...says: string[]): Block => ({ b: 'chat', says: says.map((s) => [/^\w+/.exec(s)![0] as 'you', s.replace(/^\w+: ?/, '')]) });
+/** A conversation: chat('you: …', 'ai: …', 'system: …', 'tool: …'). Other names are people: chat('you: …', 'ana: …') */
+export const chat = (...says: string[]): Block => ({ b: 'chat', says: says.map((s) => [/^\w+/.exec(s)![0], s.replace(/^\w+: ?/, '')]) });
 export const by = (on: Partial<Record<Real, (Block | string)[]>>): Block => ({ b: 'by', on: Object.fromEntries(Object.entries(on).map(([l, x]) => [l, x!.map((y) => (typeof y === 'string' ? { b: 'p', t: y } : y))])) as Partial<Record<Real, Block[]>> });
 export const key = (t: string): Block => ({ b: 'key', t });
 export const careful = (t: string): Block => ({ b: 'careful', t });
