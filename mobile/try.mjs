@@ -33,23 +33,32 @@ async function open() {
   ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id) return open.get(m.id)?.(m), open.delete(m.id); if (m.method === 'Runtime.exceptionThrown') say('error', m.params.exceptionDetails.exception?.description); };
   const send = (method, params = {}) => new Promise((ok) => (open.set(++n, ok), ws.send(JSON.stringify({ id: n, method, params }))));
   await send('Runtime.enable');
-  const js = async (code) => {
-    const late = wait(20000).then(() => Promise.reject(new Error('no answer')));
+  const js = async (code, ms = 20000) => {
+    const late = wait(ms).then(() => Promise.reject(new Error('no answer')));
     const r = (await Promise.race([send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true }), late])).result;
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value;
   };
-  const until = async (code, what, s = 40) => { for (let i = 0; i < s * 5; i++) { if (await js(code)) return say('ok', what); await wait(200); } say('NOT', what); };
+  const until = async (code, what, s = 40) => { for (const end = Date.now() + s * 1000; Date.now() < end; ) { if (await js(code, 4000).catch(() => false)) return say('ok', what); await wait(200); } say('NOT', what); };
   return { js, until, send };
 }
 const app = await open();
 await app.until(`!!document.querySelector('.gate')`, 'gate');
 say(await app.js(`navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0] + ' ' + (() => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return 'no webgl2'; const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); })()`));
 const css = {
-  'no animations': '*,*::before,*::after{animation:none!important;transition:none!important}',
-  'campus stays visible': '.shell.under{visibility:visible!important}',
-  'campus gone': '.shell.under{display:none!important}',
-  'plain board': '.chalkboard{border-image:none!important;box-shadow:none!important;background:#2f5745!important}.chalkboard h2,.chalkboard p{animation:none!important;clip-path:none!important;text-shadow:none!important}',
+  'no table': '.over .table-top{display:none!important}',
+  'no podium': '.podium{display:none!important}',
+  'no bubble': '.podium .bubble{display:none!important}',
+  'no tray': '.tray{display:none!important}',
+  'no foot': '.over .foot{display:none!important}',
+  'no bar': '.over .bar, .over .page > :first-child{display:none!important}',
+  'no board': '.chalkboard{visibility:hidden!important}',
+  'board without text': '.chalkboard h2,.chalkboard p{visibility:hidden!important}',
+  'other font': '.over *{font-family:sans-serif!important}',
+  'only board': '.over .table-top,.over .foot,.podium,.over .page > :first-child{display:none!important}',
+  'nothing': '.over > *{display:none!important}',
+  'plain class page': '.over *{animation:none!important;transition:none!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;mask:none!important;clip-path:none!important;transform:none!important}',
+  'no portrait': '.podium img{display:none!important}',
 }[TRY] ?? '';
 const js = {
   'no hidden studio': `const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) && !this.isConnected ? null : get.call(this, t, ...a); };`,
@@ -66,6 +75,7 @@ say('3D canvas:', await app.js(`!!document.querySelector('.sky canvas:not([hidde
 say('picture of the campus', picture()?.length ?? 'NONE');
 await app.js(`document.querySelector('.slip .btn').click()`);
 await app.until(`!!document.querySelector('.chalkboard')`, 'class');
+if (TRY === 'straight to the pages') await app.js(`document.querySelector('.foot .btn')?.click()`);
 await wait(2500);
 const p = picture();
 say('picture of the class', p?.length ?? 'NONE');

@@ -19,17 +19,20 @@ jobs:
       matrix:
         include:
           - { try: 'as it is' }
-          - { try: 'no hidden studio' }
-          - { try: 'no 3D at all' }
-          - { try: 'no animations' }
-          - { try: 'campus stays visible' }
-          - { try: 'campus gone' }
-          - { try: 'plain board' }
-          - { try: 'as it is, guest', gpu: guest }
-          - { try: 'as it is, lavapipe', gpu: lavapipe }
-          - { try: 'as it is, swangle', gpu: swangle_indirect }
-          - { try: 'as it is, without vulkan', more: '-feature -Vulkan' }
-          - { try: 'as it is, level 35', level: 35 }
+          - { try: 'no table' }
+          - { try: 'no podium' }
+          - { try: 'no bubble' }
+          - { try: 'no tray' }
+          - { try: 'no foot' }
+          - { try: 'no bar' }
+          - { try: 'no board' }
+          - { try: 'board without text' }
+          - { try: 'other font' }
+          - { try: 'only board' }
+          - { try: 'nothing' }
+          - { try: 'plain class page' }
+          - { try: 'straight to the pages' }
+          - { try: 'no portrait' }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
