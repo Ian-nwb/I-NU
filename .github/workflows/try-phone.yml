@@ -10,17 +10,21 @@ permissions:
 
 jobs:
   phone:
-    name: windows ${{ matrix.gpu }} ${{ matrix.level }} ${{ matrix.try }}
+    name: robot ${{ matrix.level }} ${{ matrix.gpu }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { gpu: swangle_indirect, level: 36, try: asks }
-          - { gpu: swangle_indirect, level: 36, try: granted }
-          - { gpu: swiftshader_indirect, level: 34, try: asks }
-          - { gpu: swangle_indirect, level: 35, try: asks }
+          - { gpu: swangle_indirect, level: 37 }
+          - { gpu: swiftshader_indirect, level: 37 }
+          - { gpu: lavapipe, level: 37 }
+          - { gpu: lavapipe, level: 36 }
+          - { gpu: guest, level: 36 }
+          - { gpu: swiftshader_indirect, level: 34 }
+          - { gpu: swangle_indirect, level: 34 }
+          - { gpu: swangle_indirect, level: 35 }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -55,4 +59,4 @@ jobs:
           ram-size: 4096M
           disable-animations: false
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -camera-front emulated
-          script: node mobile/try.mjs ian-nwb-university.apk && pip install --quiet --break-system-packages pillow && python3 mobile/pictures.py
+          script: node mobile/phone.mjs ian-nwb-university.apk; pip install --quiet --break-system-packages pillow && python3 mobile/pictures.py
