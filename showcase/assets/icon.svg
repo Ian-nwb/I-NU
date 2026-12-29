@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 16 76 76"><rect width="54" height="108" fill="#23408f"/><rect x="54" width="54" height="108" fill="#7a1526"/><rect x="53" width="2" height="108" fill="#f2b71f"/><g transform="translate(11.760000000000005 13.344000000000001) scale(0.352)"><g stroke-linejoin="round">
+<path d="M70 124C58 104 52 82 56 64C74 66 94 78 106 94Z" fill="#e8963a" stroke="#2b1a14" stroke-width="5"/>
+<path d="M170 124C182 104 188 82 184 64C166 66 146 78 134 94Z" fill="#e8963a" stroke="#2b1a14" stroke-width="5"/>
+<path d="M75 112C67 99 63 86 64 75C75 78 86 85 94 94Z" fill="#c9742a"/><path d="M165 112C173 99 177 86 176 75C165 78 154 85 146 94Z" fill="#c9742a"/>
+<path d="M120 88C152 88 172 104 178 132C190 146 188 168 172 180C158 194 140 202 120 202C100 202 82 194 68 180C52 168 50 146 62 132C68 104 88 88 120 88Z" fill="#e8963a" stroke="#2b1a14" stroke-width="5"/>
+<path d="M57 152C64 146 78 147 88 154C94 158 100 156 104 151C110 146 130 146 136 151C140 156 146 158 152 154C162 147 176 146 183 152C184 164 179 172 170 179C157 191 140 199 120 199C100 199 83 191 70 179C61 172 56 164 57 152Z" fill="#fff4e2"/>
+<ellipse cx="97" cy="118" rx="8" ry="5.5" fill="#fff4e2" transform="rotate(-12 97 118)"/><ellipse cx="143" cy="118" rx="8" ry="5.5" fill="#fff4e2" transform="rotate(12 143 118)"/>
+<ellipse cx="95" cy="139" rx="7.5" ry="9.5" fill="#2b1a14"/><ellipse cx="145" cy="139" rx="7.5" ry="9.5" fill="#2b1a14"/><circle cx="97.5" cy="135" r="2.8" fill="#fff"/><circle cx="147.5" cy="135" r="2.8" fill="#fff"/>
+<ellipse cx="76" cy="163" rx="8" ry="5" fill="#f3a48b" opacity=".75"/><ellipse cx="164" cy="163" rx="8" ry="5" fill="#f3a48b" opacity=".75"/>
+<path d="M110 176C113 190 127 190 130 176Z" fill="#e2647a" stroke="#2b1a14" stroke-width="3" stroke-linejoin="round"/><path d="M120 164V171M120 171C114 179 104 178 100 171M120 171C126 179 136 178 140 171" fill="none" stroke="#2b1a14" stroke-width="4.5" stroke-linecap="round"/>
+<path d="M110 153C113 149 127 149 130 153C131 159 125 165 120 165C115 165 109 159 110 153Z" fill="#2b1a14"/>
+</g><g stroke-linejoin="round"><path d="M88 70V88C94 100 146 100 152 88V70Z" fill="#141a2e" stroke="#f2b71f" stroke-width="4"/><path d="M120 28L190 58L120 88L50 58Z" fill="#1c2440" stroke="#f2b71f" stroke-width="4.5"/><path d="M120 58L176 65V88" fill="none" stroke="#f2b71f" stroke-width="5" stroke-linecap="round"/><path d="M170 88H182L185 106H167Z" fill="#f2b71f"/></g></g></svg>
