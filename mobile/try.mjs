@@ -8,8 +8,13 @@ const run = (cmd, args, timeout = 60000) => { try { return execFileSync(cmd, arg
 const shell = (...a) => run('adb', ['shell', ...a])?.toString().trim() ?? '';
 const say = (...a) => console.log('>>', ...a);
 process.on('uncaughtException', (e) => { say('END', String(e?.message ?? e).slice(0, 300)); process.exit(0); });
-run('adb', ['install', '-r', process.argv[2]], 120000);
+import('node:fs').then(({ mkdirSync }) => mkdirSync('phone', { recursive: true }));
+const { writeFileSync } = await import('node:fs');
+let shots = 0;
+const shot = (n) => { const d = run('adb', ['exec-out', 'screencap', '-p'], 30000); if (d) writeFileSync(`phone/${String(++shots).padStart(2, '0')}-${n}.png`, d); say('picture', n, d?.length ?? 'NONE'); };
+run('adb', process.env.TRY === 'granted' ? ['install', '-r', '-g', process.argv[2]] : ['install', '-r', process.argv[2]], 120000);
 shell('cmd', 'connectivity', 'airplane-mode', 'enable');
+shell('logcat', '-c');
 async function open() {
   shell('am', 'start', '-W', '-n', `${appId}/.MainActivity`);
   let page;
@@ -37,42 +42,25 @@ async function open() {
   const until = async (code, what, s = 90) => { for (const end = Date.now() + s * 1000; Date.now() < end; ) { if (await js(code)) return say('ok', what); await wait(200); } say('NOT', what); };
   return { js, until, send, close: () => ws.close() };
 }
-const report = async (app, what) => {
-  say('==', what);
-  say('long work:', await app.js(`window.long.filter((x) => x[1] > 300).map((x) => x[1] + ' ms at ' + x[0]).join(', ')`));
-  say('slow calls:', await app.js(`window.slow.map((x) => x[2] + ' ' + x[1] + ' ms at ' + x[0]).join(' | ').slice(0, 1800)`));
-  say('sums:', await app.js(`Object.entries(window.sum).sort((a, b) => b[1][1] - a[1][1]).slice(0, 12).map(([k, v]) => k + ' ' + v[0] + 'x ' + Math.round(v[1]) + ' ms').join(' | ')`));
-  await app.js(`window.long.length = 0, window.slow.length = 0, Object.keys(window.sum).forEach((k) => delete window.sum[k]), 1`);
-};
-let app = await open();
+const app = await open();
 await app.until(`!!document.querySelector('.gate')`, 'gate');
-await wait(1500);
-say(await app.js(`navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0]`));
-await report(app, 'first start');
-await app.js(`localStorage.setItem('ian-nwb-university', ${JSON.stringify(save)}), 1`);
-await wait(1500);
-await app.js(`localStorage.setItem('ian-nwb-university', ${JSON.stringify(save)}), 1`);
-await wait(3000);
-app.close();
-for (const n of [1, 2]) {
-  shell('am', 'force-stop', appId);
-  await wait(3000);
-  app = await open();
-  await app.until(`!!document.querySelector('.slip, .gate')`, 'open');
-  await wait(3000);
-  await report(app, `cold start ${n}, enrolled: ${await app.js(`!!document.querySelector('.slip')`)}`);
-  if (n < 2) app.close();
-}
-const press = (label) => app.js(`(() => { const b = [...document.querySelectorAll('button')].find((e) => !e.disabled && e.textContent.trim().startsWith(${JSON.stringify(label)})); b?.click(); return !!b; })()`);
-await press('Tambay');
-await wait(1500);
-for (const name of ['Library', 'Faculty room', 'Canteen']) {
-  await press(name);
-  await app.until(`!!document.querySelector('.world') && (!!document.querySelector('.tags [data-here]') || !!document.querySelector('.world canvas[hidden]'))`, name);
-  await wait(2000);
-  await report(app, name);
-  await app.js(`document.querySelector('.over .bar .ib').click()`);
-  await wait(3500);
-}
+say(await app.js(`navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0]`), process.env.TRY);
+const press = async (label) => { await app.until(`(() => { const b = [...document.querySelectorAll('button')].find((e) => !e.disabled && e.textContent.trim().startsWith(${JSON.stringify(label)})); b?.click(); return !!b; })()`, label); await wait(2500); };
+await wait(2000); shot('gate');
+await press('Enroll'); shot('w1');
+await app.js(`(() => { const i = document.querySelector('.field input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'Juan Dela Cruz'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await wait(500);
+await press('To window 2'); shot('w2');
+await press('Java it is'); shot('w3');
+await press('Start from zero'); shot('w4');
+await press('Use the camera'); shot('camera');
+shell('uiautomator', 'dump', '/sdcard/window.xml');
+const yes = shell('cat', '/sdcard/window.xml').match(/permission_allow_foreground_only_button"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+say('Android asks:', !!yes);
+if (yes) { shell('input', 'tap', String((+yes[1] + +yes[3]) / 2), String((+yes[2] + +yes[4]) / 2)); await wait(4000); shot('allowed'); }
+await wait(5000); shot('later');
+await app.js(`document.querySelector('.over .scroll, .page .scroll')?.scrollBy(0, 40)`); await wait(1500); shot('scrolled');
+await app.js(`document.documentElement.style.setProperty('--x', 1), (document.querySelector('.progress i') ?? document.body).style.opacity = 0.99`); await wait(1500); shot('touched');
+say(shell('logcat', '-d', '-s', 'chromium:*', 'cr_AwContents:*').split('\n').slice(-12).join('\n>> '));
 say('END fine');
 process.exit(0);

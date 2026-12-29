@@ -233,7 +233,7 @@ export function PlaceView({ id, first, night, active, onClose, onItem }: { id: P
           ) : (
             <>
               {!moved && here && <p className="tip">Tap the floor to walk, or somebody to talk</p>}
-              <ul className="crew">
+              <ul className={`crew${here || flat ? ' open' : ''}`}>
                 {[...people, ...(flat ? place.things : [])].map((who) => (
                   <li key={who}>
                     <button type="button" onClick={() => meet(who)}>

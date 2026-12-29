@@ -5539,9 +5539,9 @@ legend {
   background: #e2434f;
   box-shadow: 0 0 0 2px #fff;
 }
-/* Only down here. A dot that beats above the 3D picture makes some browsers forget to draw a part of it. */
-.crew i {
-  animation: beat-soft 1.6s ease-in-out infinite;
+/* Only down here. A dot that beats above the 3D picture makes some browsers forget to draw a part of it. Not before the place is open, and not forever: the phone has better things to do. */
+.crew.open i {
+  animation: beat-soft 1.6s ease-in-out 6;
 }
 @keyframes beat-soft {
   50% {
@@ -5822,7 +5822,7 @@ legend {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .crew i,
+  .crew.open i,
   .talk .on,
   .saying span {
     animation: none;

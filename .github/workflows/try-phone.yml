@@ -10,16 +10,17 @@ permissions:
 
 jobs:
   phone:
-    name: cold start ${{ matrix.gpu }} ${{ matrix.level }}
+    name: windows ${{ matrix.gpu }} ${{ matrix.level }} ${{ matrix.try }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { gpu: swangle_indirect, level: 36 }
-          - { gpu: lavapipe, level: 36 }
-          - { gpu: swiftshader_indirect, level: 34 }
+          - { gpu: swangle_indirect, level: 36, try: asks }
+          - { gpu: swangle_indirect, level: 36, try: granted }
+          - { gpu: swiftshader_indirect, level: 34, try: asks }
+          - { gpu: swangle_indirect, level: 35, try: asks }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -34,7 +35,6 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run android
-          node mobile/stopwatch.mjs
           cd android && chmod +x gradlew
           for try in 1 2 3; do ./gradlew --init-script ../mobile/mirror.init.gradle assembleRelease --console=plain -q && break; sleep 30; done
           cp app/build/outputs/apk/release/app-release.apk ../ian-nwb-university.apk
@@ -44,6 +44,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TRY: ${{ matrix.try }}
         with:
           api-level: ${{ matrix.level }}
           target: google_apis
@@ -53,4 +55,4 @@ jobs:
           ram-size: 4096M
           disable-animations: false
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -camera-front emulated
-          script: node mobile/try.mjs ian-nwb-university.apk
+          script: node mobile/try.mjs ian-nwb-university.apk && pip install --quiet --break-system-packages pillow && python3 mobile/pictures.py
