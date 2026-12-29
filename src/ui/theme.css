@@ -5503,6 +5503,9 @@ legend {
   height: 68%;
   object-fit: cover;
 }
+.world .still.yet {
+  height: 100%;
+}
 .tags {
   position: absolute;
   inset: 0;

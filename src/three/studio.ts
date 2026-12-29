@@ -3,7 +3,7 @@ import { AmbientLight, DirectionalLight, HemisphereLight, MeshLambertMaterial, P
 import { cat } from './campus.ts';
 import { Kit } from './kit.ts';
 import { Character, type FaceId, type Look } from './person.ts';
-import { occupy, quiet, ready, settled } from './ready.ts';
+import { occupy, premiere, quiet, ready, settled } from './ready.ts';
 
 const material = () => new MeshLambertMaterial({ vertexColors: true });
 
@@ -191,11 +191,7 @@ export class Turntable {
     this.who = new Character('you', this.mat, true, look);
     this.scene.add(this.who.group);
     if (hop) this.who.hop();
-    if (first)
-      void ready(this.renderer, this.scene, this.camera, this.stop.signal).then((yes) => {
-        this.free();
-        if (yes) this.raf = requestAnimationFrame(this.loop);
-      });
+    if (first) void premiere(this.renderer, this.scene, this.camera, this.stop.signal, () => (this.raf = requestAnimationFrame(this.loop)), this.free);
   }
   dispose(): void {
     cancelAnimationFrame(this.raf);

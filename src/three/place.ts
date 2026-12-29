@@ -30,7 +30,7 @@ import {
 import gsap from 'gsap';
 import { Kit, roomMaterial, type Glow } from './kit.ts';
 import { Character, type FaceId, type Look } from './person.ts';
-import { occupy, ready } from './ready.ts';
+import { occupy, premiere } from './ready.ts';
 
 export type Trick = 'hop' | 'shake' | 'spin' | 'wave' | 'cheer' | 'left' | 'right' | 'rest';
 export type Rect = [x0: number, z0: number, x1: number, z1: number];
@@ -426,12 +426,11 @@ export class PlaceWorld {
     fit();
     this.arrived = on.arrive;
     this.walked = on.walk;
-    void ready(this.renderer, this.scene, this.camera, this.stop.signal).then((yes) => {
-      this.free();
-      if (!yes) return;
+    const begin = () => {
       on.open?.();
       this.raf = requestAnimationFrame(this.loop);
-    });
+    };
+    void premiere(this.renderer, this.scene, this.camera, this.stop.signal, begin, this.free);
   }
   private readonly free: () => void;
   private readonly arrived: (id: string) => void;

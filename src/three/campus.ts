@@ -37,7 +37,7 @@ import { Inu } from './inu.ts';
 import { Kit, roomMaterial, type Glow } from './kit.ts';
 import { PEOPLE, randomLook } from './looks.ts';
 import { Character, type Look } from './person.ts';
-import { occupy, ready } from './ready.ts';
+import { occupy, premiere } from './ready.ts';
 
 export type Place = 1 | 2 | 3 | 4 | 'registrar' | 'canteen' | 'roof' | 'gate' | 'library' | 'field';
 /** Who likes to be touched. */
@@ -513,12 +513,7 @@ export class Campus {
     };
     new ResizeObserver(fit).observe(canvas);
     fit();
-    void Promise.all(signs)
-      .then(() => !this.stop.signal.aborted && ready(this.renderer, this.scene, this.camera, this.stop.signal))
-      .then((yes) => {
-        this.free();
-        if (yes) this.raf = requestAnimationFrame(this.loop);
-      });
+    void Promise.all(signs).then(() => premiere(this.renderer, this.scene, this.camera, this.stop.signal, () => (this.raf = requestAnimationFrame(this.loop)), this.free));
   }
   private readonly free: () => void;
 

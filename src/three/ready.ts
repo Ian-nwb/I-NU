@@ -37,14 +37,35 @@ export function settled(gl: WebGLRenderer, signal?: AbortSignal, most = 15000): 
   });
 }
 
+interface Program {
+  isReady: () => boolean;
+  getUniforms: () => unknown;
+  getAttributes: () => unknown;
+}
 /** True as soon as everything can be drawn without waiting. */
 export async function ready(gl: WebGLRenderer, scene: Scene, camera: Camera, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return false;
   // Asking for mistakes means waiting for the chip. There are none to be found on a phone.
   gl.debug.checkShaderErrors = import.meta.env.DEV;
   gl.compile(scene, camera);
   if (!(await settled(gl, signal))) return false;
+  const programs = (gl.info.programs ?? []) as unknown as Program[];
   // Some chips build with several hands, and are not done when they say so.
-  const programs = () => (gl.info.programs ?? []) as unknown as { isReady: () => boolean }[];
-  for (let i = 0; i < 400 && !signal?.aborted && !programs().every((p) => p.isReady()); i++) await new Promise((ok) => setTimeout(ok, 24));
-  return !signal?.aborted;
+  for (let i = 0; i < 400 && !signal?.aborted && !programs.every((p) => p.isReady()); i++) await new Promise((ok) => setTimeout(ok, 24));
+  if (signal?.aborted) return false;
+  // What is what in a program? Now this is a short question. In the middle of the first picture, it would be a long one.
+  for (const p of programs) (p.getUniforms(), p.getAttributes());
+  return true;
+}
+
+/** The first night of a large place: it gets ready, it begins, and when the first picture is on the screen, it makes room for the studio. */
+export async function premiere(gl: WebGLRenderer, scene: Scene, camera: Camera, signal: AbortSignal, begin: () => void, free: () => void): Promise<void> {
+  try {
+    if (!(await ready(gl, scene, camera, signal))) return;
+    begin();
+    await new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)));
+    if (!signal.aborted) await settled(gl, signal);
+  } finally {
+    free();
+  }
 }

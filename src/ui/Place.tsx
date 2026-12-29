@@ -213,7 +213,7 @@ export function PlaceView({ id, first, night, active, onClose, onItem }: { id: P
       <Bar title={place.name} onBack={onClose} icon="close" />
       <div className="world">
         <canvas key={String(night)} ref={canvas} hidden={flat} aria-label={`${place.name}. ${people.map(name).join(', ')} ${people.length === 1 ? 'is' : 'are'} here.`} />
-        {(flat || !here) && <img className="still" src={postcard(id, night)} alt="" />}
+        {(flat || !here) && <img className={`still${flat ? '' : ' yet'}`} src={postcard(id, night)} alt="" />}
         <div className="tags" aria-hidden="true">
           {[...people, ...place.things].map((who) => (
             <button key={who} type="button" tabIndex={-1} ref={(el) => void world.current?.tag(who, el)} onClick={() => meet(who)} data-here={here || undefined}>
