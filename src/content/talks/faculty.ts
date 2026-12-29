@@ -224,7 +224,7 @@ export const PROFS = `
 > The birthday. -> b
 > The people who never write back. -> c
 # a
-4 The age! Tomorrow it is wrong! One stores what stays true, and calculates the rest. You have a feeling for tables.
+4 The age! Tomorrow it is wrong! You store what stays true, and calculate the rest. You have a feeling for tables.
 = menu
 # b
 5 Then I know that Bitsy is 41, but not when I have to bring a cake. And next year, I will not even know that anymore. No. The age goes.
@@ -517,7 +517,7 @@ export const PROFS = `
 4 Exactly. For the frame above the sofa: gladly. For the newspaper: never. The same click, and two completely different things.
 = menu
 # b
-3 For the album at home, yes. But then he sends it to the court, for the divorce, and there I sit. One asks before. It costs nothing.
+3 For the album at home, yes. But then he sends it to the court, for the divorce, and there I sit. So I ask before. It costs nothing.
 = menu
 # c
 3 His brother. It is about money. … The shadow took me two hours. A person is quickly gone. It is his shadow that stays.

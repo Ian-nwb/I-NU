@@ -11,7 +11,7 @@ export const TRAIN = `
 4 With the senior discount, it is cheaper than my own electric fan. I have calculated it. My husband was a bookkeeper.
 = menu
 # wholeday
-3 From ten to four. Then my drama begins. One has to have obligations.
+3 From ten to four. Then my drama begins. A person needs obligations.
 = menu
 # hello
 4 Ah, my student! Did you eat? Did you sleep? Do you have somebody? … Do not answer all of it. Only the first one.
@@ -171,7 +171,7 @@ export const TRAIN = `
 @aya Nurse Aya | Has worked the whole night, and still sees who needs a seat. | 212
 # hello !met
 2 Hi. Sorry, I am not asleep. I am only resting my eyes, my feet, and everything in between.
-3 Aya. Night shift, seventh floor. If I get off at the wrong station, please let me. I will notice it sometime.
+3 Aya. Night shift, seventh floor. If I get off at the wrong station, please let me. I will notice it some day.
 + met
 > I am {name}. Where do you have to get off? -> where
 > How was the night? -> night1
@@ -208,7 +208,7 @@ export const TRAIN = `
 3 Twelve hours. Then the one who takes over was stuck in traffic. So fourteen. But she brought pancit. I forgive people very fast for pancit.
 = menu
 # seat
-4 I AM sitting. But that you ask … One sees it so rarely. Keep that.
+4 I AM sitting. But you asked. … That is so rare. Keep that.
 = menu
 # menu
 3 What is it?
@@ -282,7 +282,7 @@ export const TRAIN = `
 3 There is a sign in our ward: “Tired people make mistakes. Check twice.” I will hang one on the fridge as well. Next to the slip.
 = end
 # news:clicks n85 met
-4 {name}! Do you remember the eleven clicks? Two young women from the IT came. They stood behind me for a whole night. They only watched!
+4 {name}! Do you remember the eleven clicks? Two young women from IT came. They stood behind me for a whole night. They only watched!
 3 At four in the morning one of them asked: “Why are you writing that on your hand?” Because the screen is at the other end of the hallway. Nobody knew that.
 > And now? -> now
 > Watching is the best question. -> watching
@@ -374,7 +374,7 @@ export const TRAIN = `
 = menu
 
 # practice
-3 Good. You are the student, and I am the boss. No. The other way round. … No. You answer, and I listen how it sounds. Then I steal it.
+3 Good. You are the student, and I am the boss. No. The other way round. … No. You answer, and I listen to how it sounds. Then I steal it.
 > Okay. First question. -> q1
 > Only the hardest one. -> q4
 > Not today. -> menu
@@ -454,8 +454,8 @@ export const TRAIN = `
 3 Bye! If you need somebody who has practiced it 32 times: I am here, every morning, second door.
 
 # news:job n70 met
-4 {name}! They called! On a Wednesday! No wonder, I had only waited for the Tuesdays!
-3 Do you know why me? They asked something, and I did not know it. And I said: “I do not know that yet, but I would look it up there.” And the boss said: “Finally one who says it.”
+4 {name}! They called! On a Wednesday! No wonder. I was only ever waiting on Tuesdays!
+3 Do you know why me? They asked something, and I did not know it. And I said: “I do not know that yet, but I would look it up there.” And the boss said: “Finally, somebody who says it.”
 > And the salary? -> salary
 > I knew it! -> knew
 # salary

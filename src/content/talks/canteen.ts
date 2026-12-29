@@ -174,7 +174,7 @@ export const CANTEEN = `
 1 Because at the end of the month nobody has money, and at the end of the month they are also hungry. Do you know another way?
 > No. Then let us make the list better. -> list
 # list
-4 So you will write it for me? In that … how is it called … {lang}?
+4 So you will write it for me? In that … what is it called … {lang}?
 > In {lang}. First a small one, then a better one. -> small
 > I still have to learn a lot for that. -> learn
 # small
@@ -255,7 +255,7 @@ export const CANTEEN = `
 # news:last grad
 4 There you are, with the hat. Let me look at you. Turn around. You have become … well, not less thin.
 . She takes the old notebook out from under the rice, and opens the first page.
-3 Here. Your first day. Soup with egg, not paid. I never crossed it out, so that you come back.
+3 Here. Your first day. Soup with egg, not paid. I never crossed it out, so that you would come back.
 > How much is it, after four years? -> debt
 > Then do not cross it out now either. -> stay
 # debt
@@ -702,7 +702,7 @@ export const CANTEEN = `
 2 It is. I counted what I can buy for it. Then I counted what I would have to explain to myself. It came out even.
 = sell
 # sell
-3 I write to him that I do not sell it. But that I am in the canteen on Tuesday, and that he can bring his own one. We look at it together. That one is free.
+3 I write to him that I do not sell it. But that I am in the canteen on Tuesday, and that he can bring his own. We look at it together. That one is free.
 > And the roof? -> roof
 > That is better than the money. -> roof
 # roof

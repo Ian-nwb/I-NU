@@ -14,8 +14,20 @@ function lights(scene: Scene): void {
 }
 
 let gl: WebGLRenderer | null | undefined;
+let closing: ReturnType<typeof setTimeout> | undefined;
+/** The studio closes when nobody wants a picture. A phone that comes back from another app may have forgotten everything that was still open. */
+function close(): void {
+  clearTimeout(closing);
+  if (!gl) return;
+  gl.dispose();
+  gl.forceContextLoss();
+  gl = undefined;
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.hidden && close());
 /** One hidden renderer for all pictures. Null on phones that cannot draw in 3D. */
 function hidden(): WebGLRenderer | null {
+  clearTimeout(closing);
+  closing = setTimeout(close, 2500);
   if (gl !== undefined) return gl;
   try {
     gl = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });

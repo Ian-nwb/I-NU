@@ -59,7 +59,7 @@ export const GATE = `
 3 “{name}, face known.” That is valid for today. And only because the camera is blinking.
 = menu
 # shoes
-3 The brown ones. In the black ones he gives extra points. Nineteen years, {name}. One learns to look down.
+3 The brown ones. In the black ones he gives extra points. Nineteen years, {name}. You learn to look down.
 = menu
 # inside
 2 One in the lab, two in the library. And the one in the library that I never see going in. I do not ask anymore. She always says good evening.
@@ -300,11 +300,11 @@ export const GATE = `
 # bye
 4 Come back! And tell your friends! And tell them that they should tell their friends!
 # bye
-3 Watch out for the sauce! That goes out of nothing!
+3 Watch out for the sauce! That never comes out of a white uniform!
 
 # news:qr n60 met
 3 {name}. My nephew has made something. Look.
-. A printed square with a thousand small squares inside hangs on the cart, in a plastic cover. Below: “PAY HERE. NO CREDIT, ALSO DIGITAL.”
+. A printed square with a thousand small squares inside hangs on the cart, in a plastic cover. Below: “PAY HERE. NO CREDIT. NOT EVEN DIGITAL.”
 3 What do they see when they point at it? It looks like a tiled bathroom after an earthquake.
 > A text. Your number, and who gets the money. -> text
 > The money flies through the hole in the middle. -> hole
@@ -322,7 +322,7 @@ export const GATE = `
 3 … I will put my thumb on it. In sauce. Whoever wants to copy that has to know my mother.
 = end
 # news:fake n140 qr
-1 {name}! Yesterday somebody bought for 400 pesos. For a whole class, he said. He showed me the picture: “Sent. 400.” With a green check mark.
+1 {name}! Yesterday somebody bought food for 400 pesos. For a whole class, he said. He showed me the picture: “Sent. 400.” With a green check mark.
 5 In the evening I look. Nothing. Not one peso. How can that be? I saw it!
 > You saw his screen, not your account. -> screen
 > A picture can be painted. -> picture
@@ -351,7 +351,7 @@ export const GATE = `
 2 How? It says: “a handful”. “Until it smells right.” “Until the neighbor asks.”
 > Measure your handful. That is where it begins. -> measure
 # teach
-3 To whom? He has to want it. One cannot pour it into somebody.
+3 To whom? He has to want it. You cannot pour it into somebody.
 . Behind the cart, a boy lifts his head. He has been washing the sticks for two years. He has never said anything.
 = boy
 # measure
@@ -465,7 +465,7 @@ export const GATE = `
 4 Eleven minutes a round! My wife thinks that I have a girlfriend, because I am home so early!
 = end
 # news:d2 n75 met
-4 She got in! Marites! College! IT! Here, with you! She told me at a red light. It was green for a long time, and nobody honked. Nobody!
+4 She got in! Marites! College! IT! Here, with you! She told me at a red light. Then it was green for a long time, and nobody honked. Nobody!
 > Congratulations, Manong! -> congrats
 > I will look after her a little. -> look
 # congrats
@@ -485,13 +485,13 @@ export const GATE = `
 3 She made a table. What comes in, what goes out, with a hundred lines, and the last one is green. She says: if ten of us do it together, it works. I always thought that she was only playing on that thing.
 = electric2
 # electric2
-3 We are doing it. Ten drivers, five new ones. They hum like a refrigerator. But we have one condition, and it stands in the contract. Paragraph four.
+3 We are doing it. Ten drivers, five new ones. They hum like a refrigerator. But we have one condition, and it is in the contract. Paragraph four.
 > Which one? -> which
 # which
 4 The horse stays.
 = end
 # news:d3 n350 d2
-3 Yesterday I drove the last round, and in the back sat somebody with a laptop, until the very end. I say: “Miss, last stop.” She says: “Papa, I am finished.”
+3 Yesterday I drove the last round, and in the back, there was somebody with a laptop, until the very end. I say: “Miss, last stop.” She says: “Papa, I am finished.”
 3 I thought that she meant the homework.
 > The thesis? -> thesis
 # thesis

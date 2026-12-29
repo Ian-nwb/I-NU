@@ -201,7 +201,7 @@ export const LIBRARY = `
 3 Take something that annoys you. You, not “the users”. Then build the smallest version that annoys you less. Mine was: which jeep. One page, one table. I used it for two years.
 = menu
 # all
-3 I say “yes” too quickly. Then I sit there on Sunday evening with four things. Now I say: “I will tell you tomorrow.” Tomorrow I mostly say “no”. It is great. You should try it.
+3 I say “yes” too quickly. Then I sit there on Sunday evening with four things. Now I say: “I will tell you tomorrow.” And tomorrow, I mostly say “no”. It is great. You should try it.
 = menu
 # quizme
 4 (whisper) Okay! Five questions! If it is right, I clap! Without a sound!
@@ -350,7 +350,7 @@ export const LIBRARY = `
 3 I found a comma today. It was wrong. I took it out. In the evening I put it back in. It was a good day.
 = menu
 # old
-3 They were gray, and they sang when they went online. Everything was on a floppy disk: 1.44 megabytes. My whole thesis fits on it, and it was not even full.
+3 They were gray, and they sang when they went online. Everything was on a floppy disk: 1.44 megabytes. My whole thesis fit on it, and it was not even full.
 > One photo on my phone is bigger than that. -> photo
 # photo
 7 A photo of what?!
@@ -366,7 +366,7 @@ export const LIBRARY = `
 3 One. A boy who copied from me, in 2006. Every evening I turned his page back to the bibliography. In the end he added the source. We parted as friends.
 = menu
 # finish
-3 Then do it now. The first sentence. A bad one. One can correct a bad sentence. I am the living … I am the proof.
+3 Then do it now. The first sentence. A bad one. You can correct a bad sentence. I am the living … I am the proof.
 = menu
 # bye
 3 Good night. Take the warm hallway. The other one is mine.
@@ -387,7 +387,7 @@ export const LIBRARY = `
 4 It is here! It was here the whole time! And I have been here the whole time!
 = end
 # news:read n150 save
-5 Would you … read it? You do not have to. It is 84 pages. Nobody has ever read it. Not even I, not to the end. I always stop at the first mistake.
+5 Would you … read it? You do not have to. It is 84 pages. Nobody has ever read it. Not even me, not to the end. I always stop at the first mistake.
 > Of course. Give it to me. -> give
 > What is it about? -> about
 # about
@@ -438,7 +438,7 @@ export const LIBRARY = `
 = end
 # news:last grad defense
 4 {name}. I have been waiting for you. You have the hat on. I have mine on too, look. Ma’am Tahimik folded it. Out of overdue notices.
-3 I am leaving now. I did not want to do it without you. One does not walk across a stage alone.
+3 I am leaving now. I did not want to do it without you. Nobody should walk across a stage alone.
 > Where are you going? -> where
 > Will you be all right? -> right
 # where
@@ -449,16 +449,16 @@ export const LIBRARY = `
 = farewell
 # farewell
 3 There is a book on my table. Bring it back for me, please. It is a little overdue.
-. She walks past the last shelf, in the direction in which there is only a wall. It gets warmer. On the table lies her thesis, bound in blue, with a stamp: RETURNED.
+. She walks past the last shelf, to where there is only a wall. It gets warmer. On the table lies her thesis, bound in blue, with a stamp: RETURNED.
 ~ fx boo
 + gone
 = end
 # hello gone
 . The last row is empty. Only the lamp is on. On the chair hangs a white scarf, and on the table stands a cup that is still warm.
-3 “Good evening, {name}. I only came to read.”
+. The lamp flickers, as if somebody had walked past it. “Good evening, {name}. I only came to read.”
 > Good evening, Ate Luz. -> visitor
 # visitor
-3 “The part with the talking phones. You were right. They are very good times.”
+. “The part with the talking phones. You were right. They are very good times.”
 = end
 
 @book The open book | Somebody left it open. On purpose. | 0

@@ -152,9 +152,9 @@ export const FIELD = `
 ~ hop
 = end
 
-@jomar Jomar | Is building a game. Or is asleep. From the outside one cannot tell. | 118
+@jomar Jomar | Is building a game. Or is asleep. From the outside, nobody can tell. | 118
 # hello !met
-2 Shh. The Wi-Fi reaches until the second goal post. If you stand there, you are in the way of it. … A bit to the left. Good.
+2 Shh. The Wi-Fi reaches as far as the second goal post. If you stand there, you are in the way of it. … A bit to the left. Good.
 3 Jomar. I was in your class this morning. I mean, my hoodie was.
 + met
 > {name}. What are you doing here? -> game
@@ -184,7 +184,7 @@ export const FIELD = `
 > How do you do it, being so calm? -> calm
 > I have to get going. -> bye
 # hello night
-2 At night the best ideas come. In the morning one reads them again, and they were about soup.
+2 At night the best ideas come. In the morning I read them again, and they were about soup.
 > What was today’s idea? -> soup
 > Go home, Jomar. -> bye
 # soup
@@ -327,7 +327,7 @@ export const FIELD = `
 3 One more year. If they only want me today, then they do not want me, but somebody who has no time to think.
 = quit2
 # between
-7 One can do that? One can simply … ask?
+7 You can do that? You can simply … ask?
 3 Two days a week, and the rest here. I write it down like that. The worst thing they can say is “no”, and that I already have.
 = quit2
 # quit2
@@ -420,7 +420,7 @@ export const FIELD = `
 = menu
 # tired
 3 Always. The smile is a muscle. You can train it so that it holds even if the rest has already gone home.
-2 But when I am with my sister, I let it fall down. Then she makes tea. One needs somebody like that.
+2 But when I am with my sister, I let it fall down. Then she makes tea. Everybody needs somebody like that.
 = menu
 # bye
 4 Bye! And one, and two, and off you go!
@@ -538,13 +538,13 @@ export const FIELD = `
 4 And you also cut them off, and then it is Thursday? Yes, I thought so. I hear you screaming at night.
 = menu
 # always
-3 No. On the day before the dean comes, I cut them off. One has to know which day it is.
+3 No. On the day before the dean comes, I cut them off. You have to know which day it is.
 = menu
 # tree
 3 The acacia? Sixty years. My uncle planted it. The school was built around it, not the other way round. Remember that when somebody tells you that something is in the way.
 = menu
 # computers
-3 My granddaughter showed me one. One asks it something, and it answers at once. That worries me. Things that are good need a while.
+3 My granddaughter showed me one. You ask it something, and it answers at once. That worries me. Things that are good need a while.
 > The good programs need a while too. -> while
 > It does not know everything either. -> know
 # while
@@ -604,7 +604,7 @@ export const FIELD = `
 > That is the best documentation I have ever seen. -> doc
 > Does it also say why? -> why
 # doc
-3 Doku … what? I only wrote what I would have liked to know, when I started. Nobody had written it down for me. It took me nine years to find that tap.
+3 Docu … what? I only wrote what I would have liked to know, when I started. Nobody had written it down for me. It took me nine years to find that tap.
 = end
 # why
 3 Of course. If it only says “do not close the tap”, then he closes it, to see what happens. I would have. So it says there what happens.
@@ -612,7 +612,7 @@ export const FIELD = `
 # news:last grad met
 3 There you are, with your square hat. I have something for you. It is not big. It will be, but not today.
 . Next to the acacia, there is a small tree, as high as your knee. In front of it is a sign with the year of your class.
-3 It needs water for the first two years. After that it needs only that nobody has an idea.
+3 It needs water for the first two years. After that, all it needs is that nobody gets any ideas.
 > I will come and water it. -> water
 > In sixty years somebody will sit here. -> sixty
 # water
