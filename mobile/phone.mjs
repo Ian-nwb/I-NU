@@ -157,8 +157,21 @@ await app.touch('.gate .btn.main');
 await app.until(`!!document.querySelector('.field input')`, 'a touch opens the gate');
 await wait(700);
 await app.touch('.field input');
-shell('input', 'text', 'Juan%sDela%sCruz');
-await app.until(`document.querySelector('.field input').value === 'Juan Dela Cruz'`, 'the keyboard writes the name');
+// A very slow virtual phone swallows letters that have waited too long. Whatever is missing is typed again, like by somebody who looks at the screen.
+const written = () => app.js(`document.querySelector('.field input').value`);
+const me = 'Juan Dela Cruz';
+for (let i = 0; i < 6; i++) {
+  let now = await written();
+  if (now === me || !me.startsWith(now)) break;
+  shell('input', 'text', me.slice(now.length).replaceAll(' ', '%s'));
+  for (let still = 0; still < 10 && now !== me; still++) {
+    await wait(300);
+    const then = await written();
+    if (then !== now) still = 0;
+    now = then;
+  }
+}
+must((await written()) === me, 'the keyboard writes the name');
 shell('input', 'keyevent', 'KEYCODE_BACK');
 await wait(900);
 
