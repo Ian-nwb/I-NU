@@ -73,7 +73,7 @@ All of them can be opened from the first day on, nothing is locked. The capstone
 
 A new version installs over the old one, and your progress stays. The newest build of every push is under **Actions**, **Android app**. You have to be logged in to GitHub for that.
 
-If you publish a release with a new tag such as `v1.0.0`, the APK is built and attached to it.
+If you publish a release with a new tag such as `v1.0.0`, the APK is built and attached to it, a few minutes later. Leave the text empty, and it comes from `docs/release-notes.md`.
 
 **In the browser:** import the repository in Vercel. Everything is set in `vercel.json`. Progress stays in the local storage of the browser.
 
