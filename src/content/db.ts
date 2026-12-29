@@ -16,6 +16,18 @@ CREATE TABLE sales (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES custo
 INSERT INTO sales VALUES (1,1,'2026-06-01'),(2,2,'2026-06-01'),(3,1,'2026-06-02'),(4,3,'2026-06-03'),(5,NULL,'2026-06-03');
 CREATE TABLE lines (sale_id INTEGER REFERENCES sales(id), product_id INTEGER REFERENCES products(id), qty INTEGER NOT NULL, PRIMARY KEY (sale_id, product_id));
 INSERT INTO lines VALUES (1,1,3),(1,5,2),(2,2,2),(3,1,5),(3,6,10),(4,4,1),(4,5,1),(5,3,4);`,
+  /** The database on the phone of a rider. In `outbox` lie the letters that have not been sent yet. */
+  padala: `
+CREATE TABLE parcels (id TEXT PRIMARY KEY, recipient TEXT NOT NULL, status TEXT NOT NULL);
+INSERT INTO parcels VALUES ('p1','Mika','onTheWay'),('p2','Kuya Bong','waiting'),('p3','Lola Remy','delivered'),('p4','Tito Boy','waiting');
+CREATE TABLE outbox (n INTEGER PRIMARY KEY, parcel TEXT NOT NULL, status TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0);
+INSERT INTO outbox VALUES (1,'p1','onTheWay',2),(2,'p3','onTheWay',0),(3,'p3','delivered',0);`,
+  /** The phone of a rider: what the server has said, and what he has done himself. See the project of mo2. */
+  rider: `
+CREATE TABLE parcels (id TEXT PRIMARY KEY, n INTEGER NOT NULL, recipient TEXT NOT NULL, address TEXT NOT NULL, status TEXT NOT NULL, note TEXT);
+INSERT INTO parcels VALUES ('p1',0,'Mika','12 Sampaguita St.','waiting',NULL),('p2',1,'Kuya Bong','3 Narra St.','canceled',NULL),('p3',2,'Lola Remy','88 Mabini St.','waiting','The bell is broken. Please knock.');
+CREATE TABLE outbox (n INTEGER PRIMARY KEY, id TEXT NOT NULL, parcel TEXT NOT NULL UNIQUE, status TEXT NOT NULL);
+INSERT INTO outbox VALUES (1,'a1','p1','delivered');`,
   /** A coffee shop with three branches. The third one has not opened yet, and somebody has no branch. */
   cafe: `
 CREATE TABLE branches (id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT);

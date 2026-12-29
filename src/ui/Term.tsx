@@ -1,17 +1,22 @@
 /** A command line in a lesson. It really answers, and the list below it says what is still missing. */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import type { Session } from '../content/types.ts';
+import { placeOf, type Session } from '../content/types.ts';
 import { kept, linesOf, machine, play as replay, typed, type Dots, type Exercise, type Said } from '../lang/term.ts';
-import { SAVED } from '../lang/unix/index.ts';
+import { SAVED, STOP } from '../lang/unix/index.ts';
 import { tint } from '../lang/unix/tint.ts';
+import { tint as tintWin } from '../lang/win/tint.ts';
 import { Icon, options, Rich } from './bits.tsx';
 import { play } from './sound.ts';
 
 /** Tables: the long form of `ls`, a line of headings in capital letters, `free`. */
 const isTable = (l: string[]): boolean => l.length > 1 && (/^( *%?[A-Z][A-Z%/+-]*){3,}( [A-Z][a-z]+ on)?$/.test(l[0]!.replace(/ (Used|Avail|Size|Use%|Inodes|IUsed|IFree|IUse%|RM|RO)(?=\s|$)/g, ' X').replace('Filesystem', 'X').trimEnd()) || /^ +total +used/.test(l[0]!) || l.every((x) => /^(total \S+|[-dlbc][rwxsStT-]{9} .*)$/.test(x)));
 /** How many letters have to fit in one line. Tables shrink until they fit, or one can push them. Long sentences may wrap. */
-function wide(out: string): { n: number; push: boolean } {
+function wide(out: string, kind: Exercise['kind']): { n: number; push: boolean } {
   const l = out.trimEnd().split('\n').map((x) => x.trimEnd());
+  // Documents are broken into short lines already.
+  if (kind === 'mongo') return { n: Math.max(24, Math.min(34, ...[Math.max(...l.map((x) => x.length))])), push: false };
+  // PowerShell cuts its tables at 50 letters. Its complaints may wrap.
+  if (kind === 'win') return { n: Math.max(20, ...l.map((x) => x.length).filter((k) => k <= 50)), push: false };
   const table = isTable(l);
   const n = Math.max(...l.map((x) => x.length));
   if (table) return { n: n > 50 ? 44 : Math.max(20, n), push: n > 50 };
@@ -19,12 +24,13 @@ function wide(out: string): { n: number; push: boolean } {
 }
 
 /** What has been typed, and what came back. */
-function Log({ log, linux }: { log: Said[]; linux: boolean }) {
+function Log({ log, kind }: { log: Said[]; kind: Exercise['kind'] }) {
+  const colors = kind === 'win' ? tintWin : tint;
   // `clear` ends with a form feed: everything before it is gone.
   const from = log.reduce((k, l, i) => (l.out.includes('\f') ? i : k), -1);
   return log.slice(from < 0 ? 0 : from).map((l, i) => {
     const out = l.out.slice(l.out.lastIndexOf('\f') + 1);
-    const { n, push } = wide(out);
+    const { n, push } = wide(out, kind);
     const style = { '--n': n } as CSSProperties;
     return (
       <div key={i}>
@@ -32,18 +38,18 @@ function Log({ log, linux }: { log: Said[]; linux: boolean }) {
           <p>
             <span>{l.prompt}</span>
             <wbr />
-            {options(l.line)}
+            {l.line === STOP ? '^C' : kind === 'mongo' || /^>+ $/.test(l.prompt) ? <i>{l.line}</i> : options(l.line)}
           </p>
         )}
         {out &&
-          (linux ? (
+          (kind === 'linux' || kind === 'win' ? (
             <pre style={style} className={push ? 'push' : ''}>
-              {tint(out).map((bits, k) => (
+              {colors(out).map((bits, k) => (
                 <div key={k}>{bits.length ? bits.map(([c, t], j) => (c ? <b key={j} className={c} children={t} /> : t)) : '\n'}</div>
               ))}
             </pre>
           ) : (
-            <pre className={/^(\s*\^\n)?% /.test(out) ? 'bad' : ''} style={style}>
+            <pre className={/^(\s*\^\n)?% |^(Syntax|Type|Reference|Mongo\w*)Error/.test(out) ? 'bad' : ''} style={style}>
               {out}
             </pre>
           ))}
@@ -139,6 +145,8 @@ function Editor({ path, text, save, close }: { path: string; text: string; save:
 }
 /** Letters that are hard to find on the keyboard of a phone. */
 const RARE = ['-', '/', '.', '"', '~', '|', '>', '*', '$', '&', "'", '{', '}'];
+const RARE_MONGO = ['{', '}', '(', ')', '[', ']', '$', ':', ',', "'", '.', '_', '-', '/'];
+const RARE_WIN = ['-', '|', '$', '_', '.', '{', '}', '(', ')', '"', "'", '\\', '*', '@', '=', ';'];
 
 export function Term({ x, lines, set, over = false, help = 0, onHelp }: { x: Exercise; lines: string[]; set: (lines: string[]) => void; /** Nothing can be typed anymore. */ over?: boolean; help?: number; onHelp?: (n: number) => void }) {
   const { m, log, done } = useMemo(() => replay(x, lines), [x, lines]);
@@ -155,8 +163,8 @@ export function Term({ x, lines, set, over = false, help = 0, onHelp }: { x: Exe
   useEffect(() => {
     screen.current?.scrollTo({ top: screen.current.scrollHeight });
   }, [lines]);
-  const linux = x.kind === 'linux';
-  const old = lines.filter((l) => l.trim() && !l.startsWith(SAVED) && (linux || !l.endsWith('?')));
+  const linux = x.kind === 'linux' || x.kind === 'win' || x.kind === 'mongo';
+  const old = lines.filter((l) => l.trim() && !l.startsWith(SAVED) && l !== STOP && (linux || !l.endsWith('?')));
   // Closed without saving: until the next line, the editor stays away.
   const [shut, setShut] = useState(-1);
   const file = over || shut === lines.length ? undefined : m.open;
@@ -165,6 +173,8 @@ export function Term({ x, lines, set, over = false, help = 0, onHelp }: { x: Exe
     set([...lines, line].slice(-300));
     setBack(0);
   };
+  /** It waits for the rest of something: the end of a text after <<, or a quote that is still open. */
+  const more = /^(>+|\.\.\.) $/.test(m.small ?? m.prompt);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     enter(text);
@@ -179,7 +189,7 @@ export function Term({ x, lines, set, over = false, help = 0, onHelp }: { x: Exe
   return (
     <div className="console">
       <div className="tty" ref={screen} onClick={() => !over && !getSelection()?.toString() && field.current?.focus()}>
-        <Log log={log} linux={linux} />
+        <Log log={log} kind={x.kind} />
         {!over && !file && (
           <form onSubmit={submit}>
             <label>
@@ -206,7 +216,7 @@ export function Term({ x, lines, set, over = false, help = 0, onHelp }: { x: Exe
       {file && <Editor key={`${lines.length} ${file.path}`} path={file.path} text={file.text} save={(t) => enter(SAVED + t)} close={() => setShut(lines.length)} />}
       {!over && !file && linux && (
         <div className="rare">
-          {RARE.map((c) => (
+          {(x.kind === 'win' ? RARE_WIN : x.kind === 'mongo' ? RARE_MONGO : RARE).map((c) => (
             <button
               key={c}
               type="button"
@@ -230,6 +240,11 @@ export function Term({ x, lines, set, over = false, help = 0, onHelp }: { x: Exe
           {!linux && (
             <button type="button" onClick={key(() => enter(`${text}?`))} aria-label="What can come next?">
               ?
+            </button>
+          )}
+          {more && (
+            <button type="button" onClick={key(() => (enter(STOP), setText('')))} aria-label="Control and C: forget this command">
+              Ctrl C
             </button>
           )}
           <button type="button" onClick={key(() => setText(m.tab(text)))}>
@@ -306,17 +321,30 @@ export function FreeTerm({ task, x }: { task: string; x: Exercise }) {
     </figure>
   );
 }
+/** Only what comes back in the end. */
+export function Reply({ lines, x }: { lines: string; x: Session }) {
+  const out = useMemo(() => typed(machine(placeOf(x)), linesOf(lines)).at(-1)?.out ?? '', [lines, x]);
+  return (
+    <figure className="console still">
+      <div className="tty">
+        <pre className={/^(Syntax|Type|Reference|Mongo\w*)Error/.test(out) ? 'bad' : ''} style={{ '--n': wide(out, 'mongo').n } as CSSProperties}>
+          {out || '(nothing)'}
+        </pre>
+      </div>
+    </figure>
+  );
+}
 /** A session that has already been typed, to read. */
 export function Shell({ lines, x }: { lines: string; x: Session }) {
   const { log, m } = useMemo(() => {
-    const k = machine({ kind: 'linux', ...x });
+    const k = machine(placeOf(x));
     return { m: k, log: typed(k, linesOf(lines)) };
   }, [lines, x]);
   return (
     <figure className="console still">
       {log.length > 0 && (
         <div className="tty">
-          <Log log={log} linux />
+          <Log log={log} kind={x.win ? 'win' : x.mongo ? 'mongo' : 'linux'} />
         </div>
       )}
       {x.graph && <Commits list={m.dots?.()} />}

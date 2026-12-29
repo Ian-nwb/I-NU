@@ -7,7 +7,7 @@ import { COURSES, load } from '../src/content/courses.ts';
 import { DB } from '../src/content/db.ts';
 import { SUBJECT } from '../src/content/curriculum.ts';
 import { MAKERS } from '../src/content/fop/tests.ts';
-import { forLang, type Page, type Task } from '../src/content/types.ts';
+import { placeOf, forLang, type Page, type Task } from '../src/content/types.ts';
 import { LANG, ORDER, say, VARS } from '../src/content/words.ts';
 import { runAsm } from '../src/lang/cpu.ts';
 import { far, linesOf, machine, play, typed } from '../src/lang/term.ts';
@@ -84,13 +84,13 @@ describe.each([...COURSES.values()].map((c) => [SUBJECT.get(c.id)!.title, c] as 
     });
     COURSE.entrance?.forEach((e) => e.tasks.forEach((x) => typeof x !== 'function' && check(x, `entrance ${e.cls}`, 'java')));
   });
+  const prose = (p: Page, lang: Real): string[] => {
+    const q = forLang(p, lang);
+    const own = q.t === 'note' ? [q.title] : [q.q, q.why, ...(q.t === 'pick' ? q.options : [])];
+    return [...own, ...blocksOf(p, lang).filter((b) => !['raw', 'code', 'sql', 'try', 'web', 'react', 'serve', 'rules', 'shell', 'session'].includes(b.b)).flatMap(texts)];
+  };
   test('every word in curly brackets exists in every language', () => {
     const known = new Set([...Object.keys(LANG.java), 'lang', 'hello']);
-    const prose = (p: Page, lang: Real): string[] => {
-      const q = forLang(p, lang);
-      const own = q.t === 'note' ? [q.title] : [q.q, q.why, ...(q.t === 'pick' ? q.options : [])];
-      return [...own, ...blocksOf(p, lang).filter((b) => !['raw', 'code', 'sql', 'try', 'web', 'shell', 'session'].includes(b.b)).flatMap(texts)];
-    };
     for (const { where, page } of pagesOf(COURSE)) for (const lang of ORDER) for (const t of prose(page, lang)) for (const m of t.matchAll(/\{([a-z]+)\}/g)) if (!known.has(m[1]!)) expect.soft(m[0], `${where}: ${t}`).toBe('a known word');
   });
   test.runIf(SUBJECT.get(COURSE.id)!.own)('variables in the running text get a dollar sign in PHP', () => {
@@ -106,7 +106,7 @@ describe.each([...COURSES.values()].map((c) => [SUBJECT.get(c.id)!.title, c] as 
     };
     const all = [...COURSE.classes.flatMap((c) => spans([c.pages, c.keys])), ...COURSE.tests.flatMap((t) => spans([t.pages, t.pool?.from.filter((x) => typeof x !== 'function')])), ...makers.flatMap((m, i) => spans(m(seeded(i))))];
     for (const s of all) for (const m of s.replace(/^~.*|\{\w+\}|"[^"]*"|\\./g, ' ').matchAll(/(?<![\w.])[A-Za-z]\w*(?!\w|\()/g)) if (!VARS.has(m[0]) && vars.has(m[0])) expect.soft(m[0], s).toBe('in the list VARS, or behind a ~');
-    expect(say('`~{a: 1}` and `~/a`', 'php')).toBe('`{a: 1}` and `/a`');
+    expect(say('`~{a: 1}` and `~/a`', 'php')).toBe('`{a: 1}` and `~/a`');
     expect(say('`{not}(age < 18)` and `if`', 'php')).toBe('`!($age < 18)` and `if`');
     expect(say('An {arr}. {fns} and an **{arr}** of `x`', 'py')).toBe('A list. Functions and a **list** of `x`');
   });
@@ -167,14 +167,31 @@ describe.each([...COURSES.values()].map((c) => [SUBJECT.get(c.id)!.title, c] as 
       expect.soft(x.goals.length ? play(x, []).done.every(Boolean) : false, where).toBe(false);
       const { log, done } = play(x, linesOf(x.way));
       done.forEach((d, i) => expect.soft(d, `${where}, the solution does not reach: ${x.goals[i]![0]}`).toBe(true));
-      for (const l of log) expect.soft(l.out, `${where}: ${l.prompt}${l.line}`).not.toMatch(/% (Invalid|Incomplete|Ambiguous|There is|First|OSPF:|This is|Bad)|command not found|^(fatal|usage|bash|error: (pathspec|unknown))/m);
+      const { oops } = x as { oops?: boolean };
+      if (x.kind !== 'linux' || !oops) for (const l of log) expect.soft(l.out, `${where}: ${l.prompt}${l.line}`).not.toMatch(/% (Invalid|Incomplete|Ambiguous|There is|First|OSPF:|This is|Bad)|command not found|^(fatal|usage|bash|error: (pathspec|unknown))/m);
+      // Sometimes the first step is to see what is wrong.
+      if (x.kind === 'win' && !oops) for (const l of log) expect.soft(l.out, `${where}: ${l.prompt}${l.line}`).not.toMatch(/^(\w+-\w+|ParserError|Exception|RuntimeException|Invalid\w+): /m);
     }
   });
   test('what is said about Linux and Git is what they say', () => {
     for (const { where, x, lines, right } of sessions(COURSE)) {
-      const log = typed(machine({ kind: 'linux', ...x }), linesOf(lines));
-      if (right !== undefined) expect.soft(log[log.length - 1]?.out ?? '', `${where}:\n${lines}`).toBe(right);
+      const log = typed(machine(placeOf(x)), linesOf(lines));
+      // PowerShell puts empty lines around its tables. In an answer, they would only be in the way.
+      if (right !== undefined) expect.soft((log[log.length - 1]?.out ?? '').replace(x.win ? /^\n+|\n+$/g : /$^/, ''), `${where}:\n${lines}`).toBe(right);
+      else if (x.win && !x.oops) for (const l of log) expect.soft(l.out, `${where}: ${l.line}`).not.toMatch(/^(\w+-\w+|ParserError|Exception|RuntimeException|Invalid\w+): /m);
+      else if (x.mongo && !x.oops) for (const l of log) expect.soft(l.out, `${where}: ${l.line}`).not.toMatch(/^\w*Error/);
       else if (!x.oops) for (const l of log) expect.soft(l.out, `${where}: ${l.line}`).not.toMatch(/command not found|^(fatal|error|bash|usage|CONFLICT)[: ]/m);
+    }
+  });
+  test('questions to MongoDB are answered, and the wrong words find something else', () => {
+    for (const { where, page: q } of pagesOf(COURSE)) {
+      if (q.t !== 'fillraw' || !q.mongo) continue;
+      const gaps = cut(q.code);
+      const none = gaps.holes.map(() => 0);
+      const ask = (picks: number[]) => typed(machine({ kind: 'mongo', ...q.mongo! }), linesOf(put(gaps, picks))).at(-1)?.out;
+      const right = ask(none);
+      expect.soft(right, where).not.toMatch(/^\w*Error/);
+      gaps.holes.forEach((all, i) => all.slice(1).forEach((word, k) => expect.soft(ask(none.map((_, j) => (j === i ? k + 1 : 0))), `${where}: "${word}" does the same`).not.toBe(right)));
     }
   });
   test('toys are programs without spelling mistakes', () => {
@@ -183,6 +200,10 @@ describe.each([...COURSES.values()].map((c) => [SUBJECT.get(c.id)!.title, c] as 
   test('titles are plain text', () => {
     for (const c of COURSE.classes) expect.soft(c.title + c.goal, c.id).not.toMatch(/`|\*\*/);
     for (const { where, page } of pagesOf(COURSE)) if (page.t === 'note') expect.soft(page.title, where).not.toMatch(/`|\*\*/);
+  });
+  test('what stands out has two stars, one alone would be shown', () => {
+    const lone = /(?<![\w*/)\]])\*[A-Za-z“][^*\n]{1,50}[A-Za-z.!?”…]\*(?![\w*/(])/;
+    for (const { where, page } of pagesOf(COURSE)) for (const t of prose(page, 'java')) expect.soft(t.replace(/`[^`]*`/g, '').replaceAll('**', ''), where).not.toMatch(lone);
   });
   test('the plan holds together', () => {
     const ids = [...COURSE.classes.map((c) => c.id), ...COURSE.tests.map((t) => t.id)];

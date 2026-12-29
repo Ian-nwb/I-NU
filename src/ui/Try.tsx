@@ -1,8 +1,11 @@
 /** Where the student writes code that really runs: SQL, JavaScript, or a web page. */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Answer } from '../content/ask.ts';
+import type { App, Served } from '../content/types.ts';
 import { Button, Icon, Rich } from './bits.tsx';
 import { Preview } from './Blocks.tsx';
+import { ReactBox } from './ReactBox.tsx';
+import { ServeBox } from './ServeBox.tsx';
 import { play } from './sound.ts';
 import { askDb } from './sql.ts';
 
@@ -75,7 +78,8 @@ function runJs(code: string): Promise<{ out: string; bad: boolean }> {
   });
 }
 
-export function Try({ kind, code, db, task }: { kind: 'sql' | 'js' | 'html'; code: string; db?: string; task: string }) {
+const NONE: Served = {};
+export function Try({ kind, code, db, task, app, s = NONE }: { kind: 'sql' | 'js' | 'html' | 'react' | 'serve'; code: string; db?: string; task: string; app?: App; s?: Served }) {
   const [text, setText] = useState(code);
   const [ran, setRan] = useState<{ n: number; code: string; js?: { out: string; bad: boolean } } | null>(null);
   const run = async () => {
@@ -83,6 +87,7 @@ export function Try({ kind, code, db, task }: { kind: 'sql' | 'js' | 'html'; cod
     const n = (ran?.n ?? 0) + 1;
     setRan({ n, code: text, js: kind === 'js' ? await runJs(text) : undefined });
   };
+  const typed = useMemo(() => ({ ...app, code: ran?.code ?? '' }), [app, ran]);
   return (
     <figure className="try">
       <figcaption>
@@ -109,6 +114,8 @@ export function Try({ kind, code, db, task }: { kind: 'sql' | 'js' | 'html'; cod
         </div>
       )}
       {ran && kind === 'html' && <Preview key={ran.n} html={ran.code} />}
+      {ran && kind === 'react' && <ReactBox key={ran.n} live app={typed} />}
+      {ran && kind === 'serve' && <ServeBox key={ran.n} code={ran.code} s={s} />}
     </figure>
   );
 }

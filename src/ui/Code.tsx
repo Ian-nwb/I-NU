@@ -14,8 +14,9 @@ export const Toks = ({ toks }: { toks: Tok[] }) => (
   <>
     {toks.map((t, i) => (
       <Fragment key={i}>
+        {i > 0 && t.s.startsWith('</') && <wbr />}
         <span className={`c-${t.c}`}>{t.s}</span>
-        {soft(t.s) && <wbr />}
+        {soft(t.s) && !/^[)\]}]/.test(toks[i + 1]?.s ?? '') && <wbr />}
       </Fragment>
     ))}
   </>
@@ -38,6 +39,8 @@ export const Lines = ({ lines, cls, render, onLine }: { lines: Line[]; cls?: (n:
   </div>
 );
 
+/** A long path may only break behind a slash, not in the middle of a name. */
+export const path = (file: string): string => file.replaceAll('/', '/\u200b');
 export function useCopy(): [boolean, (t: string) => void] {
   const [ok, set] = useState(false);
   return [
@@ -121,7 +124,7 @@ export function Raw({ code, paint, file, out }: { code: string; paint: Paint; fi
       <Lines lines={lines} />
       {out !== undefined && <Out t={out} />}
       <div className="tools">
-        <span>{file ?? (paint === 'sh' ? 'Terminal' : (LANG as Partial<Record<Paint, { file: string }>>)[paint]?.file)}</span>
+        <span>{file ? path(file) : (paint === 'sh' ? 'Terminal' : paint === 'ps1' ? 'PowerShell' : (LANG as Partial<Record<Paint, { file: string }>>)[paint]?.file)}</span>
         <button type="button" onClick={() => copy(`${code}\n`)}>
           <Icon n={copied ? 'check' : 'copy'} s={15} />
           {copied ? 'Copied' : 'Copy'}

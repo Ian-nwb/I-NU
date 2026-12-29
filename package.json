@@ -1,6 +1,6 @@
 {
   "name": "ian-nwb-university",
-  "version": "0.6.2",
+  "version": "1.0.0",
   "private": true,
   "description": "Ian-nwb University. Why pay for college? A parody of college life with a real BSIT-MWA course inside. For Android and the browser, fully offline.",
   "type": "module",
@@ -11,7 +11,16 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check:code": "node --experimental-transform-types --no-warnings scripts/check-code.ts",
+    "check:ansible": "node --experimental-transform-types --no-warnings scripts/check-ansible.ts",
+    "check:pwsh": "node --experimental-transform-types --no-warnings scripts/check-pwsh.ts",
+    "check:nginx": "node --experimental-transform-types --no-warnings scripts/check-nginx.ts",
     "check:shell": "node --experimental-transform-types --no-warnings scripts/check-shell.ts",
+    "check:flutter": "node --experimental-transform-types --no-warnings scripts/check-flutter.ts",
+    "check:react": "node --experimental-transform-types --no-warnings scripts/check-react.ts",
+    "check:express": "node --experimental-transform-types --no-warnings scripts/check-express.ts",
+    "check:live": "node --experimental-transform-types --no-warnings scripts/check-live.ts",
+    "check:mongo": "node --experimental-transform-types --no-warnings scripts/check-mongo.ts",
+    "check:firestore": "node --experimental-transform-types --no-warnings scripts/check-firestore.ts",
     "check:look": "node scripts/check-look.mjs",
     "android": "npm run build && cap add android && node mobile/brand.mjs",
     "android:sync": "npm run build && cap sync android"
@@ -26,23 +35,32 @@
     "@fontsource-variable/besley": "^5.2.0",
     "@fontsource/kalam": "^6.0.0",
     "@fontsource/patrick-hand": "^6.0.0",
+    "@tanstack/react-query": "^5.109.0",
     "gsap": "^3.15.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
     "sql.js": "^1.17.0",
-    "three": "^0.188.0"
+    "sucrase": "^3.35.1",
+    "three": "^0.188.0",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.1",
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/sql.js": "^1.16.1",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "cors": "^2.8.6",
+    "helmet": "^9.0.0",
+    "jsdom": "^31.3.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   },
   "engines": {
     "node": ">=24"

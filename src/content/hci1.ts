@@ -169,7 +169,7 @@ export const HCI1 = [
     'build screens that do not ask people to keep things in their head',
     [
       note('How much fits into your head?', recall, 'The place where you keep something for a moment is called **working memory**. In 1956, the psychologist George Miller wrote about “seven, plus or minus two” things. Today, most researchers say: about **four**, and after some twenty seconds they are gone, if you do not repeat them.', 'But a “thing” can be a whole group. 0, 9, 1, 7 are four things. 0917 is one, if you know that phone numbers begin like that. This trick is called **chunking**.'),
-      pick('How do you show a mobile number so that somebody can type it into another phone?', ['0917 555 0142', '09175550142', '09-17-55-50-14-2', '091755 50142'], 'Three groups of three or four, the first one well known. Six tiny groups are again too many things.'),
+      pick('How do you show a mobile number so that somebody can type it into another phone?', ['0917 123 4567', '09171234567', '09-17-12-34-56-7', '091712 34567'], 'Three groups of three or four, the first one well known. Six tiny groups are again too many things.'),
       note(
         'Recognizing is easy, recalling is hard',
         'Draw the front of the twenty-peso bill, without looking. Difficult. And now: would you notice if somebody gave you one with the wrong face on it? At once.',
@@ -210,9 +210,9 @@ export const HCI1 = [
       ),
       pick('A form asks for the ZIP code, the city, the province and the region. Which of these can the app find out by itself?', ['City, province and region, from the ZIP code', 'None of them', 'Only the region', 'The ZIP code, from the region'], 'From the exact one you can get to the rough ones, not the other way round. Let people correct it, because some ZIP codes belong to several places.'),
     ],
-    ['Working memory holds about four things, for some seconds.', 'Groups help: 0917 555 0142.', 'Showing things to choose from is better than asking for them.', 'What the app knows, it does not ask again.', 'The hand learns places. So do not move what works.'],
+    ['Working memory holds about four things, for some seconds.', 'Groups help: 0917 123 4567.', 'Showing things to choose from is better than asking for them.', 'What the app knows, it does not ask again.', 'The hand learns places. So do not move what works.'],
     [
-      pick('Why is 0917 555 0142 easier than 09175550142?', ['Three groups are three things, not eleven', 'It is shorter', 'Because of the spaces, the eye rests', 'Numbers with 5 are easier'], 'Chunking.'),
+      pick('Why is 0917 123 4567 easier than 09171234567?', ['Three groups are three things, not eleven', 'It is shorter', 'Because of the spaces, the eye rests', 'It has fewer digits'], 'Chunking.'),
       pick('Which is a case of recognizing?', ['Tapping a name in the list of your contacts', 'Typing the name of a file from memory', 'Naming all your subjects of last term', 'Writing down your student number'], 'It stands in front of you. You only have to say yes.'),
       pick('About how many new things can a person keep in mind for a moment?', ['4', '12', '20', '1'], 'Miller wrote “seven, plus or minus two” in 1956. Newer studies say four, more or less.'),
     ],
@@ -256,7 +256,7 @@ export const HCI1 = [
       match('How should the app protect people here?', { 'An email is deleted': 'Undo, for a few seconds or 30 days', 'A repository with 4 years of work is deleted': 'Type its name to confirm it', 'A letter is typed wrong': 'The key to go back', '₱80,000 are sent': 'Show receiver and amount once more, in large' }, 'The question is always: how bad is it, and can it be repaired? What can be undone needs no question. What cannot be undone needs one that makes people **read**.'),
       note(
         'Messages that help',
-        phones(['Bad', bar('Sign up'), field('Mobile number', '0917 555 014', 'Invalid input (ERR_422)'), btn('Next', 'wide')], ['Good', bar('Sign up'), field('Mobile number', '0917 555 014', 'One digit is missing: it should have 11, like 0917 555 0142'), btn('Next', 'wide')]),
+        phones(['Bad', bar('Sign up'), field('Mobile number', '0917 123 456', 'Invalid input (ERR_422)'), btn('Next', 'wide')], ['Good', bar('Sign up'), field('Mobile number', '0917 123 456', 'One digit is missing: it should have 11, like 0917 123 4567'), btn('Next', 'wide')]),
         'A good message has three parts, and stands where the problem is:',
         steps('**What** is wrong, in words of the user', '**Why**, if it is not clear', '**What to do** now'),
         'And what was typed stays in the field. Who empties the form after an error should have to fill it in himself.',
@@ -264,15 +264,15 @@ export const HCI1 = [
       pick('The payment did not go through, because the bank did not answer. Which message is best?', ['“The bank does not answer. No money has been taken. Try again in a few minutes.”', '“Error 504: gateway timeout.”', '“Oops! Something went wrong :(”', '“Payment failed! Please check your data.”'], 'After a failed payment, there is one question: **is my money gone?** Answer it first. The last one is a lie: the data was fine.'),
       note(
         'Let the machine do the cleaning',
-        'People write phone numbers as 0917-555-0142, as +63 917 555 0142, with spaces, with dots. All of that is right. Only the program is lazy.',
+        'People write phone numbers as 0917-123-4567, as +63 917 123 4567, with spaces, with dots. All of that is right. Only the program is lazy.',
         said('Accept much, demand little. A computer can remove a hyphen in a millionth of a second. A person needs ten seconds, and is annoyed for the rest of the day.'),
       ),
       fillraw(
         'This function takes any way to write a mobile number, and makes one out of it. Complete it.',
         'js',
-        "function clean(text) {\n  let n = text.replace(/[^0-9]/g, '[[|0|-]]');\n  if (n.startsWith('63')) n = '0' + n.slice([[2|0|3]]);\n  return n.length [[===|<|!==]] 11 ? n : null;\n}\nconsole.log(clean('0917-555-0142'));\nconsole.log(clean('+63 917 555 0142'));\nconsole.log(clean('0917 555 014'));",
+        "function clean(text) {\n  let n = text.replace(/[^0-9]/g, '[[|0|-]]');\n  if (n.startsWith('63')) n = '0' + n.slice([[2|0|3]]);\n  return n.length [[===|<|!==]] 11 ? n : null;\n}\nconsole.log(clean('0917-123-4567'));\nconsole.log(clean('+63 917 123 4567'));\nconsole.log(clean('0917 123 456'));",
         'First everything goes that is not a digit. Then 63 becomes 0. If it still has not 11 digits, there is really something missing, and only then you ask.',
-        { out: '09175550142\n09175550142\nnull' },
+        { out: '09171234567\n09171234567\nnull' },
       ),
     ],
     ['Slip: right goal, wrong action. Mistake: wrong plan.', 'Practice does not protect against slips. Distance and undo do.', 'Best is a screen on which the error is not possible.', 'Undo is better than “Are you sure?”.', 'A message says what is wrong and what to do now, and leaves the text in the field.'],

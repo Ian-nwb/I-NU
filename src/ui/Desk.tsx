@@ -8,7 +8,7 @@ import { change, dropOut, fromText, getSave, setPhoto, toText, usePhoto, useSave
 import { useBack } from './back.ts';
 import { Bar, Button, Icon, Inu, Says, type IconName } from './bits.tsx';
 import { Face } from './Campus.tsx';
-import { Drawer } from './Certificate.tsx';
+import { Drawer, NEEDED, passed } from './Certificate.tsx';
 import { useCopy } from './Code.tsx';
 import { IdCard, useFace } from './IdCard.tsx';
 import { Booth, Maker } from './IdPhoto.tsx';
@@ -29,11 +29,13 @@ const LIST: [Counter, IconName, string, string][] = [
 export function Desk({ onOpen }: { onOpen: (c: Counter) => void }) {
   const save = useSave();
   const photo = usePhoto();
+  // The first year in which something is still missing.
+  const year = NEEDED.find((s) => !passed(save, s.id))?.year;
   return (
     <>
       <Bar title="Registrar" />
       <div className="scroll">
-        <IdCard d={{ ...save, photo }} />
+        <IdCard d={{ ...save, photo }} sticker={year ? [['1st', '2nd', '3rd', '4th'][year - 1]!, 'year'] : ['Class', `${new Date(save.papers.degree ?? Date.now()).getFullYear()}`]} stripe={year ? 'Student' : 'Graduate'} />
         <div className="services">
           {LIST.map(([id, icon, name, about]) => (
             <button key={id} type="button" onClick={() => (play('tap'), onOpen(id))}>

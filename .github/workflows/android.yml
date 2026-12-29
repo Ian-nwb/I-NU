@@ -145,5 +145,5 @@ jobs:
         # The release is already there when it was published on the website. A pushed tag has none yet.
         run: |
           gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --title "Ian-nwb University $GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" --title "Ian-nwb University $GITHUB_REF_NAME" --notes-file docs/release-notes.md
           gh release upload "$GITHUB_REF_NAME" ian-nwb-university.apk --clobber

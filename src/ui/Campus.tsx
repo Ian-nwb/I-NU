@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { COURSES, itemOf, TAUGHT } from '../content/courses.ts';
 import { SUBJECT } from '../content/curriculum.ts';
 import { NAMES, SCENES, type Choice, type SceneT } from '../content/scenes.ts';
 import type { Course } from '../content/types.ts';
 import { head, say } from '../content/words.ts';
-import { next } from '../state/grades.ts';
+import { next, PASS } from '../state/grades.ts';
 import { change, useSave, type Save } from '../state/save.ts';
 import { Campus as World, type Pet, type Place } from '../three/campus.ts';
 import { PEOPLE } from '../three/looks.ts';
@@ -12,6 +12,7 @@ import type { Look } from '../three/person.ts';
 import { portrait } from '../three/studio.ts';
 import { useBack } from './back.ts';
 import { Bar, Button, Icon, Inu } from './bits.tsx';
+import { NEEDED, Papers, passed } from './Certificate.tsx';
 import { puff } from './motion.ts';
 import { play, type Fx } from './sound.ts';
 
@@ -45,8 +46,11 @@ export function Campus({ night, active, onItem, onSubject, onScene, onPlace }: {
   const [flat, setFlat] = useState(false);
   const place = useRef(onPlace);
   place.current = onPlace;
+  const paper = useContext(Papers);
   const course = current(save);
   const year = course ? SUBJECT.get(course.id)!.year : 4;
+  /** Handed in is not the same as passed. */
+  const again = course ? undefined : NEEDED.find((s) => !passed(save, s.id));
   useEffect(() => {
     try {
       world.current = new World(canvas.current!, {
@@ -113,6 +117,22 @@ export function Campus({ night, active, onItem, onSubject, onScene, onPlace }: {
               <p>{it.k === 'class' ? `Class ${course.classes.findIndex((c) => c.id === it.id) + 1} of ${all}. After this you can ${say((item as { goal: string }).goal, save.lang)}.` : head((item as { about: string }).about, save.lang)}</p>
               <Button wide onClick={() => onItem(it.id)}>
                 {save.open[it.id] ? 'Go on where you stopped' : it.k === 'class' ? 'Go to class' : 'Get it over with'}
+              </Button>
+            </section>
+          ) : again ? (
+            <section className="slip">
+              <h2>Nearly</h2>
+              <p>Everything is handed in, but one subject is below {PASS} percent: {again.title}. Take its exams once more. Only the best try counts.</p>
+              <Button wide onClick={() => onSubject(again.id)}>
+                Have another look
+              </Button>
+            </section>
+          ) : !save.papers.degree ? (
+            <section className="slip">
+              <h2>That was the last one</h2>
+              <p>All {NEEDED.length} subjects passed. Your mother has been sitting in the first row since six, with a fan and a fully charged phone.</p>
+              <Button wide onClick={() => paper('stage')}>
+                Walk up on the stage
               </Button>
             </section>
           ) : (

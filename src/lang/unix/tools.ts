@@ -1,7 +1,8 @@
 /** The commands for files and texts. Their answers and complaints are the ones of a real Linux. */
+import { awk, AwkOops } from './awk.ts';
 import { byName, chmod, last, Oops, parent, rights, type Inode } from './files.ts';
 import { bytes, md5, sha1, sha256 } from './hash.ts';
-import { Jump, pattern, type Call, type Session, type Shell, type Tool } from './shell.ts';
+import { Jump, math, pattern, quote, type Call, type Session, type Shell, type Tool } from './shell.ts';
 import { HELP } from './help.ts';
 
 /** Stops a command with an exit code. */
@@ -61,7 +62,9 @@ const tool = (f: Tool): Tool => (x) => {
   }
 };
 export const lines = (t: string): string[] => (t === '' ? [] : (t.endsWith('\n') ? t.slice(0, -1) : t).split('\n'));
-export const size = (n: Inode): number => (n.kind === 'dir' ? 4096 : ((n.extra as { size?: number } | undefined)?.size ?? bytes(n.data).length));
+export const size = (n: Inode): number => (n.kind === 'dir' ? 4096 : ((n.extra as { size?: number } | undefined)?.size ?? (n.data.startsWith(PACKED) ? Math.round(bytes(n.data).length * 0.35) + 20 : bytes(n.data).length)));
+/** What a packed text begins with, when it came through a pipe: pg_dump shop | gzip > shop.sql.gz */
+const PACKED = '\x1f\x8b';
 const blocks = (n: Inode): number => (n.kind === 'link' || (n.extra as { hole?: boolean } | undefined)?.hole ? 0 : Math.ceil(size(n) / 4096) * 4);
 export const human = (n: number): string => {
   if (n < 1024) return String(n);
@@ -96,6 +99,17 @@ export function when(t: number, form: string): string {
   f.c = `${f.a} ${f.b} ${f.e} ${f.T} ${f.Y}`;
   return form.replace(/%-?([a-zA-Z%])/g, (all, c: string) => (all[1] === '-' ? (f[c] ?? all).replace(/^[0 ]+(?=.)/, '') : (f[c] ?? all)));
 }
+/** What people write for a time: yesterday, 3 days ago, 2027-01-12 02:14. */
+const moment = (w: string, now: number): number | undefined => {
+  if (w === 'now' || w === 'today') return now;
+  if (w === 'yesterday') return now - 86400;
+  if (w === 'tomorrow') return now + 86400;
+  if (/^@\d+$/.test(w)) return Number(w.slice(1));
+  const m = /^([-+]?\d+)\s*(second|minute|hour|day|week)s?(\s+ago)?$/.exec(w);
+  if (m) return now + Number(m[1]) * { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800 }[m[2]!]! * (m[3] ? -1 : 1);
+  const d = /^(\d{4})-(\d\d)-(\d\d)(?:[ T](\d\d?):(\d\d)(?::(\d\d))?)?(Z)?$/.exec(w);
+  return d ? Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]), Number(d[4] ?? 0), Number(d[5] ?? 0), Number(d[6] ?? 0)) / 1000 - (d[7] ? 0 : 28800) : undefined;
+};
 const listed = (t: number, now: number): string => when(t, now - t > 15552000 || t > now ? '%b %e  %Y' : '%b %e %H:%M');
 
 /* ------------------------------------------------------------- files */
@@ -128,7 +142,7 @@ const ls = tool((x) => {
     const ino = Math.max(0, ...list.map(([, k]) => String(k.ino).length));
     const front = (k: Inode) => (o.has('i') ? `${String(k.ino).padStart(ino)} ` : '');
     if (o.has('l') || o.has('g') || o.has('n')) {
-      const rows = list.map(([n, k]) => [rights(k), String(k.links), k.user, k.group, (k.extra as { nr?: string } | undefined)?.nr ?? (o.has('h') ? human(size(k)) : String(size(k))), listed(k.time, fs.now()), name([n, k]) + (k.kind === 'link' ? ` -> ${k.data}` : '')] as const);
+      const rows = list.map(([n, k]) => [rights(k), String(k.links), fs.owner(k), fs.groups.has(k.group) ? k.group : fs.owner({ user: k.group }), (k.extra as { nr?: string } | undefined)?.nr ?? (o.has('h') ? human(size(k)) : String(size(k))), listed(k.time, fs.now()), name([n, k]) + (k.kind === 'link' ? ` -> ${k.data}` : '')] as const);
       const w = [1, 2, 3, 4].map((i) => Math.max(0, ...rows.map((r) => r[i]!.length)));
       rows.forEach((r, i) => io.out(`${front(list[i]![1])}${r[0]} ${r[1].padStart(w[0]!)} ${r[2].padEnd(w[1]!)} ${r[3].padEnd(w[2]!)} ${r[4].padStart(w[3]!)} ${r[5]} ${r[6]}\n`));
     } else if ((io.tty || o.has('C')) && !o.has('1')) io.out(columns(list.map((e) => front(e[1]) + name(e))));
@@ -188,7 +202,7 @@ function* texts(x: Call, rest: string[], stdin = false): Generator<[string, stri
       yield [p, p === '/dev/null' ? '' : sh.fs.read(sh.fs.abs(p, s.cwd), s.user)];
     } catch (e) {
       const m = why(e);
-      io.err(x.name === 'head' || x.name === 'tail' ? (m === 'Is a directory' ? `${x.name}: error reading '${p}': ${m}\n` : `${x.name}: cannot open '${p}' for reading: ${m}\n`) : x.name === 'sort' ? `sort: ${m === 'Is a directory' ? 'read failed' : 'cannot read'}: ${p}: ${m}\n` : `${x.name}: ${p}: ${m}\n`);
+      io.err(x.name === 'head' || x.name === 'tail' ? (m === 'Is a directory' ? `${x.name}: error reading '${p}': ${m}\n` : `${x.name}: cannot open '${p}' for reading: ${m}\n`) : x.name === 'sort' ? `sort: ${m === 'Is a directory' ? 'read failed' : 'cannot read'}: ${p}: ${m}\n` : x.name === 'wc' && !p ? 'wc: invalid zero-length file name\n' : `${x.name}: ${p || (x.name === 'cat' ? "''" : '')}: ${m}\n`);
       s.last = 1;
       broken.add(x);
     }
@@ -275,9 +289,17 @@ function copied(sh: Shell, n: Inode, who: string, keep: boolean): Inode {
 const cp = tool((x) => {
   const { io, s, sh } = x;
   const { fs } = sh;
-  const { o, rest } = take(x, 'rRavnfpiu', '', { recursive: 'r', archive: 'a', verbose: 'v' });
+  const { o, rest } = take(x, 'rRavnfpiul', '', { recursive: 'r', archive: 'a', verbose: 'v', link: 'l' });
   const m = missing(x, rest);
   if (m !== null) return m;
+  /** -l: no copies, only second names for the same files. */
+  const twin = (n: Inode): Inode => {
+    if (n.kind !== 'dir') return n.links++, n;
+    const d = Object.assign(fs.make('dir', n.user, n.mode), { group: n.group, time: n.time });
+    for (const [k, v] of n.kids) d.kids.set(k, twin(v));
+    return d;
+  };
+  const copy = (n: Inode) => (o.has('l') ? twin(n) : copied(sh, n, s.user, o.has('a') || o.has('p')));
   const to = rest.pop()!;
   const into = fs.is(fs.abs(to, s.cwd), 'dir');
   if (rest.length > 1 && !into) return say(x, `target '${to}': ${fs.is(fs.abs(to, s.cwd)) ? 'Not a directory' : 'No such file or directory'}`);
@@ -305,11 +327,15 @@ const cp = tool((x) => {
       }
       if (o.has('n') && fs.is(abs)) continue;
       try {
+        if (n.kind === 'file' && fs.is(abs, 'file') && o.has('l')) {
+          if (fs.find(abs) !== n) code = say(x, `cannot create hard link '${at}' to '${from}': File exists`);
+          continue;
+        }
         if (n.kind === 'file' && fs.is(abs, 'file')) {
           const f = fs.write(abs, n.data, s.user);
           f.extra = n.extra;
-        } else if (n.kind === 'dir' && fs.is(abs, 'dir')) for (const [k, v] of n.kids) (fs.is(`${abs}/${k}`) && fs.drop(`${abs}/${k}`, s.user), fs.put(`${abs}/${k}`, copied(sh, v, s.user, o.has('a') || o.has('p')), s.user));
-        else fs.put(abs, copied(sh, n, s.user, o.has('a') || o.has('p')), s.user);
+        } else if (n.kind === 'dir' && fs.is(abs, 'dir')) for (const [k, v] of n.kids) (fs.is(`${abs}/${k}`) && fs.drop(`${abs}/${k}`, s.user), fs.put(`${abs}/${k}`, copy(v), s.user));
+        else fs.put(abs, copy(n), s.user);
       } catch (e) {
         code = say(x, `cannot create ${n.kind === 'dir' ? 'directory' : 'regular file'} '${at}': ${why(e)}`);
         continue;
@@ -437,8 +463,10 @@ const rmdir = tool((x) => {
   return code;
 });
 const touch = tool((x) => {
-  const { rest } = take(x, 'acm', 'dt');
+  const { o, rest } = take(x, 'acm', 'dt', { date: 'd' });
   if (!rest.length) return usage(x, 'missing file operand');
+  const at = o.has('d') ? moment(o.get('d')!, x.sh.fs.now()) : undefined;
+  if (o.has('d') && at === undefined) return say(x, `invalid date format ‘${o.get('d')}’`);
   let code = 0;
   for (const p of rest) {
     try {
@@ -446,8 +474,11 @@ const touch = tool((x) => {
       const n = x.sh.fs.find(abs, x.s.user);
       if (n) {
         if (!x.sh.fs.may(x.s.user, n, 2) && n.user !== x.s.user) throw new Oops('Permission denied');
-        n.time = x.sh.fs.now();
-      } else x.sh.fs.write(abs, '', x.s.user, { mask: x.s.mask });
+        n.time = at ?? x.sh.fs.now();
+      } else {
+        const made = x.sh.fs.write(abs, '', x.s.user, { mask: x.s.mask });
+        if (at !== undefined) made.time = at;
+      }
     } catch (e) {
       code = say(x, `cannot touch '${p}': ${why(e)}`);
     }
@@ -457,11 +488,13 @@ const touch = tool((x) => {
 const ln = tool((x) => {
   const { s, sh } = x;
   const { fs } = sh;
-  const { o, rest } = take(x, 'sfvnr', '', { symbolic: 's', force: 'f' });
+  const { o, rest } = take(x, 'sfvnrT', '', { symbolic: 's', force: 'f', 'no-dereference': 'n' });
   if (!rest.length) return usage(x, 'missing file operand');
   const from = rest[0]!;
   let to = rest[1] ?? last(from);
-  if (fs.is(fs.abs(to, s.cwd), 'dir')) to = `${to.replace(/\/$/, '')}/${last(from)}`;
+  // With -n, a link to a folder is a link, and not the folder.
+  const old = fs.is(fs.abs(to, s.cwd)) ? fs.find(fs.abs(to, s.cwd), 'root', false) : undefined;
+  if (fs.is(fs.abs(to, s.cwd), 'dir') && !(o.has('n') && old?.kind === 'link')) to = `${to.replace(/\/$/, '')}/${last(from)}`;
   const abs = fs.abs(to, s.cwd);
   const kind = o.has('s') ? 'symbolic' : 'hard';
   try {
@@ -816,6 +849,60 @@ const sed = tool((x) => {
   return done(x);
 });
 
+const awkTool = tool((x) => {
+  const { io, s, sh } = x;
+  const vars: [string, string][] = [];
+  const a = [...x.a];
+  let src: string | undefined;
+  const load = (p: string): string => {
+    try {
+      return sh.fs.read(sh.fs.abs(p, s.cwd), s.user);
+    } catch (e) {
+      io.err(`awk: cannot open ${p} (${why(e)})\n`);
+      throw new Quit(2);
+    }
+  };
+  while (/^-./.test(a[0] ?? '')) {
+    const f = a.shift()!;
+    if (f === '--') break;
+    const m = /^-([Fvf])(.*)$/s.exec(f);
+    if (!m) {
+      io.err(`awk: not an option: ${f}\n`);
+      return 2;
+    }
+    const v = m[2] || a.shift() || '';
+    if (m[1] === 'F') vars.push(['FS', v === 't' ? '\t' : v]);
+    else if (m[1] === 'f') src = `${src ?? ''}${load(v)}\n`;
+    else vars.push(v.split(/=(.*)/s).slice(0, 2) as [string, string]);
+  }
+  src ??= a.shift();
+  if (src === undefined) return io.err('Usage: awk [-F value] [-v var=value] [--] \'program text\' [file ...]\n'), 2;
+  let code = 0;
+  const files: [string, string][] = [];
+  for (const p of a)
+    if (/^[A-Za-z_]\w*=/.test(p)) files.push([p, '\0']);
+    else if (p === '-') files.push(['', io.in.s]);
+    else
+      try {
+        files.push([p, sh.fs.read(sh.fs.abs(p, s.cwd), s.user)]);
+      } catch (e) {
+        io.err(`awk: cannot open "${p}" (${why(e)})\n`);
+        code = 2;
+        break;
+      }
+  if (!files.some(([, t]) => t !== '\0') && !code) {
+    files.push(['', io.in.s]);
+    io.in.s = '';
+  }
+  try {
+    return awk(src, { files, vars, out: io.out, write: (p, t, add) => (p === '/dev/stderr' ? io.err(t) : void sh.fs.write(sh.fs.abs(p, s.cwd), t, s.user, { add, mask: s.mask })), regex: (r) => regex(r, true) }) || code;
+  } catch (e) {
+    if (!(e instanceof AwkOops) && !(e instanceof Oops)) throw e;
+    io.err(`awk: ${e.message}\n`);
+    return 2;
+  }
+});
+
 /** The shortest way from one text to another: [' ' stays, '-' goes, '+' comes], line by line. */
 export function compare(a: string[], b: string[]): [' ' | '-' | '+', number, number][] {
   let head = 0;
@@ -870,6 +957,28 @@ const diff = tool((x) => {
   if (rest.length < 2) {
     usage(x, rest.length ? `missing operand after '${rest[0]}'` : "missing operand after 'diff'");
     return 2;
+  }
+  // Two folders: every file with its partner, in the order of their names.
+  const dir = (p: string) => p !== '-' && sh.fs.is(sh.fs.abs(p, s.cwd), 'dir');
+  if (dir(rest[0]!) && dir(rest[1]!)) {
+    const [p, q] = rest.slice(0, 2).map((y) => y.replace(/(.)\/+$/, '$1')) as [string, string];
+    const kids = (y: string) => sh.fs.need(sh.fs.abs(y, s.cwd), s.user).kids;
+    const [a, b] = [kids(p), kids(q)];
+    let code = 0;
+    for (const k of [...new Set([...a.keys(), ...b.keys()])].sort()) {
+      const [u, v] = [a.get(k), b.get(k)];
+      if (!u || !v) (io.out(`Only in ${u ? p : q}: ${k}\n`), (code = 1));
+      else if (u.kind === 'dir' && v.kind === 'dir' && !o.has('r')) io.out(`Common subdirectories: ${p}/${k} and ${q}/${k}\n`);
+      else if (u.kind !== v.kind && (u.kind === 'dir' || v.kind === 'dir')) (io.out(`File ${p}/${k} is a ${u.kind === 'dir' ? 'directory' : 'regular file'} while file ${q}/${k} is a ${v.kind === 'dir' ? 'directory' : 'regular file'}\n`), (code = 1));
+      else {
+        let said = '';
+        const c = sh.exec('diff', [...x.a.filter((y) => y.startsWith('-')), `${p}/${k}`, `${q}/${k}`], s, { ...io, out: (t) => void (said += t) });
+        if (said && u.kind !== 'dir' && !o.has('q')) io.out(`diff ${x.a.filter((y) => y.startsWith('-')).join(' ')}${x.a.some((y) => y.startsWith('-')) ? ' ' : ''}${p}/${k} ${q}/${k}\n`);
+        io.out(said);
+        code = Math.max(code, c);
+      }
+    }
+    return code;
   }
   const t: string[] = [];
   for (const p of rest.slice(0, 2)) {
@@ -993,8 +1102,14 @@ const find = tool((x) => {
       }
       case '-empty':
         return (_, n) => (n.kind === 'dir' ? !n.kids.size : n.kind === 'file' && !size(n));
+      case '-nouser':
+        return (_, n) => !fs.users.has(n.user);
       case '-user': {
         const u = next();
+        if (!fs.users.has(u)) {
+          io.err(`find: ‘${u}’ is not the name of a known user\n`);
+          throw new Quit(1);
+        }
         return (_, n) => n.user === u;
       }
       case '-group': {
@@ -1139,12 +1254,16 @@ const tree = tool((x) => {
 });
 const du = tool((x) => {
   const { io, s, sh } = x;
-  const { o, rest } = take(x, 'shac', 'd', { summarize: 's', 'human-readable': 'h', all: 'a', 'max-depth': 'd' });
+  const { o, rest } = take(x, 'shacx', 'd', { summarize: 's', 'human-readable': 'h', all: 'a', 'max-depth': 'd' });
   const show = (k: number, p: string) => io.out(`${o.has('h') ? human(k * 1024) : k}\t${p}\n`);
   const deep = o.has('s') ? 0 : Number(o.get('d') ?? 99);
   let code = 0;
+  // A file with two names is only counted once.
+  const seen = new Set<number>();
   const go = (n: Inode, p: string, d: number): number => {
-    let sum = blocks(n);
+    let sum = seen.has(n.ino) ? 0 : blocks(n);
+    if (n.kind !== 'dir' && n.links > 1 && seen.has(n.ino)) return 0;
+    seen.add(n.ino);
     for (const [k, v] of [...n.kids].sort((a, b) => (a[0] < b[0] ? -1 : 1))) sum += go(v, `${p.replace(/\/$/, '')}/${k}`, d + 1);
     if (d === 0 || (d <= deep && (n.kind === 'dir' || o.has('a')))) show(sum, p);
     return sum;
@@ -1173,7 +1292,7 @@ const stat = tool((x) => {
       const uid = String(sh.fs.users.get(n.user)?.uid ?? 0);
       const gid = String(sh.fs.groups.get(n.group) ?? 0);
       if (o.has('c')) {
-        io.out(`${o.get('c')!.replace(/%([a-zA-Z])/g, (all, c: string) => ({ a: oct, A: rights(n), n: p, s: String(size(n)), U: n.user, G: n.group, u: uid, g: gid, i: String(n.ino), h: String(n.links), F: kind, y: when(n.time, '%F %T.000000000 %z'), Y: String(n.time) })[c] ?? all)}\n`);
+        io.out(`${o.get('c')!.replace(/%([a-zA-Z])/g, (all, c: string) => ({ a: oct, A: rights(n), n: p, s: String(size(n)), U: sh.fs.users.has(n.user) ? n.user : 'UNKNOWN', G: n.group, u: uid, g: gid, i: String(n.ino), h: String(n.links), F: kind, y: when(n.time, '%F %T.000000000 %z'), Y: String(n.time) })[c] ?? all)}\n`);
         continue;
       }
       const t = when(n.time, '%F %T.000000000 %z');
@@ -1185,7 +1304,9 @@ const stat = tool((x) => {
   return code;
 });
 const file: Tool = (x) => {
-  const { a, io, s, sh } = x;
+  const { io, s, sh } = x;
+  const a = x.a.filter((p) => !p.startsWith('-'));
+  const brief = a.length < x.a.length && x.a.some((p) => /^-\w*b/.test(p));
   if (!a.length) {
     io.err('Usage: file [-bchiklLNnprsSvzZ0] file ...\n');
     return 1;
@@ -1196,11 +1317,11 @@ const file: Tool = (x) => {
     try {
       const n = sh.fs.need(sh.fs.abs(p, s.cwd), s.user, false);
       const d = n.data;
-      t = n.kind === 'dir' ? 'directory' : n.kind === 'link' ? `symbolic link to ${d}` : n.extra ? 'gzip compressed data' : !d ? 'empty' : /^#! ?\S*\b(ba)?sh/.test(d) ? 'Bourne-Again shell script, ASCII text executable' : /^#! ?\S*python/.test(d) ? 'Python script, ASCII text executable' : /^\s*[[{]/.test(d) && /[\]}]\s*$/.test(d) ? 'JSON text data' : /^<!DOCTYPE html/i.test(d) ? 'HTML document, ASCII text' : /^\x89PNG/.test(d) ? 'PNG image data' : /[^\x00-\x7f]/.test(d) ? 'Unicode text, UTF-8 text' : 'ASCII text';
+      t = n.kind === 'dir' ? 'directory' : n.kind === 'link' ? `symbolic link to ${d}` : n.extra || d.startsWith(PACKED) ? `gzip compressed data, from Unix, original size modulo 2^32 ${bytes((n.extra as Packed | undefined)?.text ?? d.slice(3)).length}` : !d ? 'empty' : /^#! ?\S*\b(ba)?sh/.test(d) ? 'Bourne-Again shell script, ASCII text executable' : /^#! ?\S*python/.test(d) ? 'Python script, ASCII text executable' : /^\s*[[{]/.test(d) && /[\]}]\s*$/.test(d) ? 'JSON text data' : /^<!DOCTYPE html/i.test(d) ? 'HTML document, ASCII text' : /^\x89PNG/.test(d) ? 'PNG image data' : /[^\x00-\x7f]/.test(d) ? 'Unicode text, UTF-8 text' : 'ASCII text';
     } catch (e) {
       t = `cannot open \`${p}' (${why(e)})`;
     }
-    io.out(`${`${p}:`.padEnd(w + 2)}${t}\n`);
+    io.out(brief ? `${t}\n` : `${`${p}:`.padEnd(w + 2)}${t}\n`);
   }
   return 0;
 };
@@ -1334,11 +1455,22 @@ const tar = tool((x) => {
   }
 });
 const gzip = tool((x) => {
-  const { s, sh } = x;
+  const { s, sh, io } = x;
   const { fs } = sh;
-  const { o, rest } = take(x, 'dkfv', '', { decompress: 'd', keep: 'k' });
-  const back = x.name === 'gunzip' || o.has('d');
+  const { o, rest } = take(x, 'dkfvct123456789', '', { decompress: 'd', keep: 'k', stdout: 'c', test: 't' });
+  const back = x.name === 'gunzip' || o.has('d') || o.has('t');
   let code = 0;
+  const open = (t: string, name: string): string | undefined => {
+    const bad = !t.startsWith(PACKED) ? 'not in gzip format' : !t.endsWith('\x03') ? 'unexpected end of file' : '';
+    if (bad) return io.err(`\ngzip: ${name}: ${bad}\n`), void (code = 1);
+    return t.slice(2, -1);
+  };
+  if (!rest.length || rest[0] === '-') {
+    if (!back && io.tty) return io.err('gzip: compressed data not written to a terminal. Use -f to force compression.\nFor help, type: gzip -h\n'), 1;
+    const t = back ? open(io.in.s, 'stdin') : `${PACKED}${io.in.s}\x03`;
+    if (t !== undefined && !o.has('t')) io.out(t);
+    return code;
+  }
   for (const p of rest) {
     const abs = fs.abs(p, s.cwd);
     try {
@@ -1347,13 +1479,25 @@ const gzip = tool((x) => {
         code = say(x, `${p} is a directory -- ignored`);
         continue;
       }
+      const packed = n.extra as Packed | undefined;
+      if (o.has('t') || (o.has('c') && back)) {
+        const t = packed?.text ?? open(n.data, p);
+        if (t !== undefined && !o.has('t')) io.out(t);
+        continue;
+      }
+      if (o.has('c')) {
+        if (io.tty) return io.err('gzip: compressed data not written to a terminal. Use -f to force compression.\nFor help, type: gzip -h\n'), 1;
+        io.out(`${PACKED}${n.data}\x03`);
+        continue;
+      }
       if (back !== p.endsWith('.gz')) {
         code = say(x, back ? `${p}: unknown suffix -- ignored` : `${p} already has .gz suffix -- unchanged`);
         continue;
       }
       const to = back ? abs.slice(0, -3) : `${abs}.gz`;
-      const packed = n.extra as Packed | undefined;
-      const made = fs.write(to, back ? (packed?.text ?? '') : 'packed', s.user, { mask: s.mask });
+      const text = back ? (packed?.text ?? open(n.data, p)) : 'packed';
+      if (text === undefined) continue;
+      const made = fs.write(to, text, s.user, { mask: s.mask });
       made.mode = n.mode;
       made.time = n.time;
       made.extra = back ? undefined : ({ size: Math.round(size(n) * 0.35 + p.length + 25), text: n.data } satisfies Packed);
@@ -1473,7 +1617,7 @@ const where = (sh: Shell, s: Session, name: string): string | undefined => {
   for (const d of (s.env.get('PATH') ?? '').split(':')) if (sh.fs.is(sh.fs.abs(name, d), 'file')) return sh.fs.abs(name, d);
   return undefined;
 };
-const BUILT = new Set('cd pwd echo printf export unset alias unalias history type exit logout source . read set shift local return break continue eval exec test [ [[ jobs fg bg wait umask : true false trap command let'.split(' '));
+const BUILT = new Set('cd pwd echo printf export unset alias unalias history type exit logout source . read set shift local declare typeset readonly mapfile readarray getopts return break continue eval exec test [ [[ jobs fg bg wait umask : true false trap command let'.split(' '));
 
 const editor: Tool = ({ a, s, sh, io, name }) => {
   const p = a.find((y) => !/^[-+]/.test(y));
@@ -1522,6 +1666,8 @@ export const TOOLS: Record<string, Tool> = {
     const say2 = (m: string) => (io.err(`${s.script ? `${s.script}: line ${s.line}` : 'bash'}: cd: ${m}\n`), 1);
     if (a.length > 1) return say2('too many arguments');
     let to = a[0] ?? s.env.get('HOME') ?? '/';
+    // cd "" stays where it is, and says that all is well.
+    if (!to) return s.env.set('OLDPWD', s.cwd), 0;
     if (to === '-') {
       const old = s.env.get('OLDPWD');
       if (!old) return say2('OLDPWD not set');
@@ -1547,7 +1693,8 @@ export const TOOLS: Record<string, Tool> = {
     const t = a.slice(i).join(' ');
     io.out((esc ? printed(t.replace(/%/g, '%%'), []) : t) + (nl ? '\n' : ''));
   },
-  printf: ({ a, io }) => {
+  printf: ({ a: all, io }) => {
+    const a = all[0] === '--' ? all.slice(1) : all;
     if (!a.length) return io.err('printf: usage: printf [-v var] format [arguments]\n'), 2;
     io.out(printed(a[0]!, a.slice(1)));
     return 0;
@@ -1578,6 +1725,19 @@ export const TOOLS: Record<string, Tool> = {
     for (const [, t] of texts(x, x.a)) x.io.out(lines(t).reverse().map((l) => `${l}\n`).join(''));
     return done(x);
   },
+  comm: tool((x) => {
+    const { o, rest } = take(x, '123');
+    const [p, q] = [...texts(x, rest)].map(([, t]) => lines(t));
+    if (!p || !q) return done(x, 1);
+    const show = (col: 1 | 2 | 3, l: string) => o.has(String(col)) || x.io.out(`${'\t'.repeat([1, 2, 3].slice(0, col - 1).filter((c) => !o.has(String(c))).length)}${l}\n`);
+    let [i, j] = [0, 0];
+    while (i < p.length || j < q.length) {
+      if (j >= q.length || (i < p.length && p[i]! < q[j]!)) show(1, p[i++]!);
+      else if (i >= p.length || q[j]! < p[i]!) show(2, q[j++]!);
+      else (show(3, p[i++]!), j++);
+    }
+    return done(x);
+  }),
   rev: (x) => {
     for (const [, t] of texts(x, x.a)) x.io.out(lines(t).map((l) => `${[...l].reverse().join('')}\n`).join(''));
     return done(x);
@@ -1588,6 +1748,31 @@ export const TOOLS: Record<string, Tool> = {
     const d = o.get('d') ?? '\t';
     if (o.has('s')) for (const l of all) x.io.out(`${l.join(d)}\n`);
     else for (let i = 0; i < Math.max(0, ...all.map((l) => l.length)); i++) x.io.out(`${all.map((l) => l[i] ?? '').join(d)}\n`);
+    return done(x);
+  }),
+  column: tool((x) => {
+    const { o, rest } = take(x, 't', 'soNcR');
+    const all = [...texts(x, rest)].flatMap(([, t]) => lines(t)).filter((l) => l.trim());
+    if (!all.length) return done(x);
+    if (!o.has('t')) {
+      // Filled up from top to bottom, with tabs in between.
+      const w = (Math.floor(Math.max(...all.map((l) => l.length)) / 8) + 1) * 8;
+      const n = Math.max(1, Math.floor(Number(o.get('c') ?? 48) / w));
+      const rows = Math.ceil(all.length / n);
+      for (let i = 0; i < rows; i++) {
+        const cells = all.filter((_, k) => k % rows === i);
+        x.io.out(`${cells.map((c, k) => (k === cells.length - 1 ? c : c + '\t'.repeat(Math.ceil((w - c.length) / 8)))).join('')}\n`);
+      }
+      return done(x);
+    }
+    // With -s, two of them in a row are an empty cell. Without it, many blanks are one.
+    const sep = o.get('s');
+    const table = all.map((l) => (sep ? l.split(new RegExp(`[${sep.replace(/[\]\\^-]/g, '\\$&')}]`)) : l.trim().split(/\s+/)));
+    if (o.has('N')) table.unshift(o.get('N')!.split(','));
+    const n = Math.max(...table.map((r) => r.length));
+    const wide = Array.from({ length: n }, (_, i) => Math.max(...table.map((r) => (r[i] ?? '').length)));
+    const right = new Set((o.get('R') ?? '').split(',').map(Number));
+    for (const r of table) x.io.out(`${wide.map((w, i) => (right.has(i + 1) ? (r[i] ?? '').padStart(w) : i === n - 1 ? (r[i] ?? '') : (r[i] ?? '').padEnd(w))).join(o.get('o') ?? '  ')}\n`);
     return done(x);
   }),
   seq: tool((x) => {
@@ -1657,20 +1842,21 @@ export const TOOLS: Record<string, Tool> = {
     }
     return done(x);
   }),
-  date: ({ a, io, sh }) => {
+  date: ({ a, io, sh, s }) => {
     let t = sh.fs.now();
     const d = a.indexOf('-d');
     if (d >= 0) {
-      const w = a[d + 1] ?? '';
-      const m = /^([-+]?\d+)\s*(second|minute|hour|day|week)s?(\s+ago)?$/.exec(w);
-      if (w === 'yesterday') t -= 86400;
-      else if (w === 'tomorrow') t += 86400;
-      else if (/^@\d+$/.test(w)) t = Number(w.slice(1));
-      else if (m) t += Number(m[1]) * { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800 }[m[2]!]! * (m[3] ? -1 : 1);
-      else return io.err(`date: invalid date ‘${w}’\n`), 1;
+      const w = moment(a[d + 1] ?? '', t);
+      if (w === undefined) return io.err(`date: invalid date ‘${a[d + 1] ?? ''}’\n`), 1;
+      t = w;
     }
     const f = a.find((y) => y.startsWith('+'));
-    io.out(`${f ? when(t, f.slice(1)) : when(t, '%a %b %e %T %Z %Y')}\n`);
+    // Its own time: date -u, or TZ=Asia/Tokyo date.
+    const zone = a.includes('-u') ? 'UTC' : (s.env.get('TZ') ?? '');
+    const [short, off] = ({ UTC: ['UTC', 0], 'Etc/UTC': ['UTC', 0], 'Asia/Dubai': ['+04', 4], 'Asia/Tokyo': ['JST', 9], 'Asia/Singapore': ['+08', 8], 'America/New_York': ['EDT', -4], 'Europe/London': ['BST', 1] } as Record<string, [string, number]>)[zone] ?? ['', 8];
+    const utc = !!short;
+    const form = f ? f.slice(1) : '%a %b %e %T %Z %Y';
+    io.out(`${utc ? when(t + (off - 8) * 3600, form.replace(/%Z/g, short).replace(/%z/g, `${off < 0 ? '-' : '+'}${String(Math.abs(off)).padStart(2, '0')}00`)) : when(t, form)}\n`);
     return 0;
   },
   clear: ({ io }) => io.out('\f'),
@@ -1681,6 +1867,12 @@ export const TOOLS: Record<string, Tool> = {
   env: (x) => {
     const a = [...x.a];
     const s = x.sh.copy(x.s);
+    // -i: a naked room, without any variable from outside.
+    if (a[0] === '-i' || a[0] === '-') {
+      a.shift();
+      s.env = new Map([['PWD', s.cwd]]);
+      s.exported = new Set();
+    }
     while (/^\w+=/.test(a[0] ?? '')) {
       const [k, v] = a.shift()!.split(/=(.*)/s) as [string, string];
       s.env.set(k, v);
@@ -1695,24 +1887,118 @@ export const TOOLS: Record<string, Tool> = {
     const v = s.exported.has(a[0]!) ? s.env.get(a[0]!) : undefined;
     return v === undefined ? 1 : (io.out(`${v}\n`), 0);
   },
-  export: ({ a, s, io }) => {
+  export: ({ a, s, sh, io }) => {
     if (!a.length) for (const k of [...s.exported].sort()) io.out(`declare -x ${k}="${s.env.get(k) ?? ''}"\n`);
     for (const p of a) {
       const m = /^([A-Za-z_]\w*)(?:=(.*))?$/s.exec(p);
       if (!m) return io.err(`bash: export: \`${p}': not a valid identifier\n`), 1;
-      if (m[2] !== undefined) s.env.set(m[1]!, m[2]);
+      if (m[2] !== undefined && !sh.set(s, m[1]!, m[2], io)) return 1;
       s.exported.add(m[1]!);
     }
     return 0;
   },
-  unset: ({ a, s }) => a.forEach((k) => (s.env.delete(k), s.exported.delete(k), s.fns.delete(k))),
-  local: ({ a, s }) => a.forEach((p) => ((k) => s.env.set(k[0]!, k[1] ?? ''))(p.split(/=(.*)/s))),
-  set: ({ a, s }) => {
-    if (a[0] === '--') s.args = a.slice(1);
-    for (const f of a) if (/^-[a-z]*e/.test(f)) s.env.set('-e', '1');
-    else if (/^\+[a-z]*e/.test(f)) s.env.delete('-e');
+  unset: ({ a, s, sh, io }) => {
+    let code = 0;
+    for (const k of a.filter((y) => !/^-[vf]$/.test(y))) {
+      if (s.fixed.has(k)) (io.err(`${s.script ? `${s.script}: line ${s.line}` : 'bash'}: unset: ${k}: cannot unset: readonly variable\n`), (code = 1));
+      else (s.env.delete(k), s.exported.delete(k), s.fns.delete(k), s.lists.delete(k));
+    }
+    void sh;
+    return code;
   },
-  shift: ({ a, s }) => void s.args.splice(0, Number(a[0] ?? 1)),
+  /** local, declare, typeset and readonly: names with a property. */
+  local: (x) => {
+    const { a, s, sh, io } = x;
+    const own = x.name === 'local' || (x.name !== 'readonly' && s.frames.length);
+    if (x.name === 'local' && !s.frames.length) return io.err(`${s.script ? `${s.script}: line ${s.line}` : 'bash'}: local: can only be used in a function\n`), 1;
+    const flags = a.filter((p) => /^-/.test(p)).join('') + (x.name === 'readonly' ? 'r' : '');
+    let code = 0;
+    for (const p of a.filter((y) => !y.startsWith('-'))) {
+      const [k, v] = p.split(/=(.*)/s) as [string, string | undefined];
+      const frame = s.frames[s.frames.length - 1];
+      if (own && frame && !frame.has(k)) {
+        frame.set(k, s.env.get(k));
+        if (v === undefined) (s.env.delete(k), s.lists.delete(k));
+      }
+      if (v !== undefined && !sh.set(s, k, flags.includes('i') ? String(math(v, (n) => s.env.get(n) ?? '0')) : v, io)) code = 1;
+      if (flags.includes('r')) s.fixed.add(k);
+      if (flags.includes('x')) s.exported.add(k);
+    }
+    return code;
+  },
+  set: ({ a, s, io }) => {
+    const LONG: Record<string, string> = { errexit: 'e', nounset: 'u', xtrace: 'x', noexec: 'n', noglob: 'f', noclobber: 'C', errtrace: 'E' };
+    if (!a.length) for (const [k, v] of [...s.env].sort()) io.out(`${k}=${quote(v)}\n`);
+    for (let i = 0; i < a.length; i++) {
+      const f = a[i]!;
+      if (f === '--') return void (s.args = a.slice(i + 1));
+      if (!/^[-+]\w/.test(f)) return void (s.args = a.slice(i));
+      const on = f[0] === '-';
+      for (const c of f.slice(1)) {
+        let k = c;
+        if (c === 'o') {
+          const n = a[++i];
+          if (n === undefined) return void [...Object.keys(LONG), 'pipefail'].sort().forEach((o) => io.out(`${o.padEnd(15)}\t${s.opts.has(LONG[o] ?? o) ? 'on' : 'off'}\n`));
+          if (!LONG[n] && n !== 'pipefail') return io.err(`bash: set: ${n}: invalid option name\n`), 2;
+          k = LONG[n] ?? n;
+        }
+        if (on) s.opts.add(k);
+        else s.opts.delete(k);
+      }
+    }
+    return 0;
+  },
+  getopts: ({ a, s, io }) => {
+    const [spec, name] = a as [string, string];
+    const args = a.length > 2 ? a.slice(2) : s.args;
+    let i = Number(s.env.get('OPTIND') ?? 1);
+    let at = Number(s.env.get(' at') ?? 1);
+    s.env.delete('OPTARG');
+    const w = args[i - 1];
+    if (!w || !/^-./.test(w) || w === '--') {
+      if (w === '--') s.env.set('OPTIND', String(i + 1));
+      s.env.set(name, '?');
+      s.env.delete(' at');
+      return 1;
+    }
+    const c = w[at++]!;
+    const quiet = spec.startsWith(':');
+    const k = c === ':' ? -1 : spec.indexOf(c, quiet ? 1 : 0);
+    let got = c;
+    if (k < 0) {
+      if (quiet) s.env.set('OPTARG', c);
+      else io.err(`${s.script ?? 'bash'}: illegal option -- ${c}\n`);
+      got = '?';
+    } else if (spec[k + 1] === ':') {
+      const v = at < w.length ? w.slice(at) : args[i++];
+      if (v === undefined) {
+        if (quiet) s.env.set('OPTARG', c);
+        else io.err(`${s.script ?? 'bash'}: option requires an argument -- ${c}\n`);
+        got = quiet ? ':' : '?';
+      } else s.env.set('OPTARG', v);
+      at = w.length;
+    }
+    if (at >= w.length) {
+      i++;
+      at = 1;
+    }
+    s.env.set(' at', String(at));
+    s.env.set('OPTIND', String(i));
+    s.env.set(name, got);
+    return 0;
+  },
+  mapfile: ({ a, s, io }) => {
+    const n = a.find((y) => !y.startsWith('-')) ?? 'MAPFILE';
+    s.lists.set(n, lines(io.in.s).map((l) => (a.some((y) => /^-\w*t/.test(y)) ? l : `${l}\n`)));
+    s.env.delete(n);
+    io.in.s = '';
+  },
+  shift: ({ a, s }) => {
+    const n = Number(a[0] ?? 1);
+    if (n > s.args.length) return 1;
+    s.args = s.args.slice(n);
+    return 0;
+  },
   let: ({ a, sh, s, io }) => {
     for (const t of a) {
       const m = /^(\w+)\s*([-+*/%]?)=(.*)$/.exec(t) ?? /^(\w+)(\+\+|--)$/.exec(t);
@@ -1781,12 +2067,24 @@ export const TOOLS: Record<string, Tool> = {
     }
   },
   bash: (x) => {
-    const { a, s, sh, io } = x;
-    if (a[0] === '-c') return sh.file('bash', a[1] ?? '', a.slice(3), s, io);
-    const p = a.find((y) => !y.startsWith('-'));
-    if (!p) return io.in.s ? sh.file('bash', io.in.s, [], s, io) : 0;
+    const { s, sh, io } = x;
+    const a = [...x.a];
+    const opts: string[] = [];
+    let c = false;
+    while (/^-[a-zA-Z]/.test(a[0] ?? '')) {
+      const f = a.shift()!;
+      for (const o of f.slice(1)) if (o === 'c') c = true;
+      else if (o === 'o') opts.push(a.shift() ?? '');
+      else if (o !== 's' && o !== 'l') opts.push(o);
+    }
+    if (c) return sh.file(a[1] ?? x.name, a[0] ?? '', a.slice(2), s, io, opts);
+    const p = a[0];
+    if (!p) return io.in.s ? sh.file('bash', io.in.s, [], s, io, opts) : 0;
     try {
-      return sh.file(p, sh.fs.read(sh.fs.abs(p, s.cwd), s.user), a.slice(a.indexOf(p) + 1), s, io);
+      const text = sh.fs.read(sh.fs.abs(p, s.cwd), s.user);
+      // -n: only read it, and say if it can be read.
+      if (opts.includes('n')) return sh.check(p, text, io);
+      return sh.file(p, text, a.slice(1), s, io, opts);
     } catch (e) {
       io.err(`bash: ${p}: ${why(e)}\n`);
       return 127;
@@ -1844,6 +2142,27 @@ export const TOOLS: Record<string, Tool> = {
   help: ({ io }) => io.out(`This is a small Linux. It knows these commands, and more:\n${columns(Object.keys(HELP).sort())}Type man and a name to read about one.\n`),
 };
 TOOLS['.'] = TOOLS.source!;
+TOOLS.declare = TOOLS.local!;
+TOOLS.typeset = TOOLS.local!;
+TOOLS.readonly = TOOLS.local!;
+TOOLS.readarray = TOOLS.mapfile!;
+TOOLS.awk = awkTool;
+/** Compressed logs are read without unpacking them first. */
+TOOLS.zcat = (x) => TOOLS.gzip!({ ...x, name: 'gzip', a: ['-dc', ...x.a.filter((y) => y !== '-f')] });
+TOOLS.zgrep = (x) => {
+  const i = x.a.findIndex((y) => !y.startsWith('-'));
+  const names = x.a.slice(i + 1);
+  let code = 1;
+  for (const n of names) {
+    let got = '';
+    const c = n.endsWith('.gz') ? TOOLS.gzip!({ ...x, name: 'gzip', a: ['-dc', n], io: { ...x.io, out: (t) => void (got += t), tty: false } }) : TOOLS.cat!({ ...x, name: 'cat', a: [n], io: { ...x.io, out: (t) => void (got += t), tty: false } });
+    if (c) continue;
+    let hits = '';
+    if ((TOOLS.grep!({ ...x, name: 'grep', a: x.a.slice(0, i + 1), io: { ...x.io, in: { s: got }, out: (t) => void (hits += t), tty: false } }) ?? 0) === 0) code = 0;
+    x.io.out(names.length > 1 ? hits.replace(/^(?=.)/gm, `${n}:`) : hits);
+  }
+  return code;
+};
 TOOLS.sh = TOOLS.bash!;
 function x0(s: Session, io: Call['io']): number {
   for (const [k, v] of s.env) if (s.exported.has(k)) io.out(`${k}=${k === 'PWD' ? s.cwd : v}\n`);

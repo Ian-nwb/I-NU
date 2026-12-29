@@ -1,6 +1,6 @@
 # Ian-nwb University
 
-**Why pay for college?** The whole BSIT-MWA experience for 0 pesos: enrollment, a bad ID picture, professors, labs, quizzes on a fourth sheet, exams on yellow pad, and a graduation on a stage. The jokes are a parody. The lessons are real.
+**Why pay for college?** The whole BSIT-MWA experience for 0 pesos: enrollment, a bad ID picture, professors, labs, quizzes on a fourth sheet, exams on yellow pad, and a graduation on a stage. All 35 major subjects from the first day to the last, with 459 classes. The jokes are a parody. The lessons are real.
 
 An app for Android that also runs in the browser. It works completely offline and does not even ask for the internet permission. No account, no ads, no tracking.
 
@@ -16,12 +16,15 @@ An app for Android that also runs in the browser. It works completely offline an
 | **Your ID** | With the camera of your phone, or a character that you build in 3D |
 | **Your language** | Java by default. Or Python, TypeScript, C#, Go, PHP, Rust. Every note, task and exam changes with it, also later |
 | **Classes** | Notes first, then questions, code to complete, code to repair. The app runs the code and shows what it prints |
+| **Machines to work on** | A Linux with a shell and Git, a Windows server with PowerShell, switches and routers, a processor you can watch, databases, Express servers with MongoDB, a small Firebase, React apps. All of them run inside of the app, without a network |
 | **Labs, quizzes, exams, a project** | New questions with every try. The best one counts, 60% passes |
 | **A campus** | Four floors, four years, a guard, a cat, and what happens between the classes |
 | **Certificates and a diploma** | One for every subject that you pass, and the big one at the end, as a picture that you can save and share |
 | **The registrar** | Transcript, new ID picture, shifting, and a transfer code that carries your progress between phone and browser |
 
-### Open now
+![Six lessons: an app with its server on two phones, a Linux terminal, an Express server that answers, a processor step by step, a perspective to play with, the commits of Git](docs/lessons.webp)
+
+### The 35 subjects
 
 | Year | Subject | What is in it |
 | --- | --- | --- |
@@ -53,8 +56,15 @@ An app for Android that also runs in the browser. It works completely offline an
 | 3 | **Systems Analysis and Design** | 13 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
 | 3 | **Information Assurance and Security** | 14 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
 | 3 | **Introduction to Human-Computer Interaction** | 15 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 3 | **Advanced Multimedia Systems** | 14 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 3 | **Mobile Programming** | 14 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 4 | **Advanced Information Assurance and Security** | 14 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 4 | **Web Programming** | 16 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 4 | **Systems Administration and Maintenance** | 15 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 4 | **Advanced Mobile Programming** | 16 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
+| 4 | **Advanced Web Programming** | 16 classes, 2 labs, 2 quizzes, a midterm, a project and a final exam |
 
-The other 7 subjects are on the campus already, with syllabus and professor, and open one after the other. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
+All of them can be opened from the first day on, nothing is locked. The capstone has no module: there you talk to [Ian](https://github.com/Ian-nwb#-connect-with-me).
 
 ## Install it
 
@@ -77,9 +87,25 @@ npm run dev          # http://localhost:5173
 npm test             # sits every exam, two hundred times
 npm run build        # into dist/
 npm run android      # makes the Android project in android/
-npm run check:code   # compares every program with the real compilers that are on your computer
-npm run check:shell  # types every command of the lessons into a real bash with a real Git, and compares
 npm run check:look   # looks for pages that do not fit on a small phone. Needs Playwright, see scripts/check-look.mjs
+```
+
+### Is it true what the lessons say?
+
+A lesson that is wrong is worse than none. So everything that the app claims about code can be compared with the real thing. Each line skips what is not installed on your computer, and the first lines of each script say what it needs.
+
+```sh
+npm run check:code       # every program, with the real compilers: Java, Python, TypeScript, Go, C#, PHP, Rust, C, Kotlin, Dart
+npm run check:shell      # every command of the lessons, typed into a real bash with a real Git
+npm run check:nginx      # the small nginx and the real one
+npm run check:ansible    # the small Ansible and the real one
+npm run check:pwsh       # the small PowerShell and the real one
+npm run check:express    # the small Express and the real one, with its packages
+npm run check:live       # tests, WebSockets and Socket.IO, with the real packages
+npm run check:mongo      # the small MongoDB and Mongoose
+npm run check:firestore  # the small Firestore and its rules
+npm run check:react      # every React sample, with the real TypeScript
+npm run check:flutter    # every Flutter sample and two whole apps, with the real analyzer
 ```
 
 ## How it is built
@@ -87,8 +113,12 @@ npm run check:look   # looks for pages that do not fit on a small phone. Needs P
 | Folder | What is in there |
 | --- | --- |
 | `src/content` | Curriculum, classes, exams and scenes, as data |
-| `src/lang` | A small language for the lessons: parser, type check, interpreter, and printers for seven real languages |
-| `src/lang/unix` | A small Linux with a shell and a working Git, for the classes at the command line |
+| `src/lang` | A small language for the lessons: parser, type check, interpreter, and printers for seven real languages. Also the processor and the switches |
+| `src/lang/unix` | A small Linux with a shell, a working Git, services, nginx, ssh and Ansible |
+| `src/lang/win` | A small Windows server with PowerShell and Active Directory |
+| `src/serve` | A small Node: Express, WebSockets, MongoDB with Mongoose, tests, and a browser that asks |
+| `src/cloud` | A small Firebase: sign-in, Firestore, and its security rules |
+| `src/box` | The little browser in which the React apps run, also on two phones at once |
 | `src/three` | The campus and its people, drawn with three.js |
 | `src/ui` | React. The crest is in `crest.ts`, the look in `theme.css` |
 | `src/state` | Progress, grades, transfer codes |

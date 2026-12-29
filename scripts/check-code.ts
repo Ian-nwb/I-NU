@@ -65,6 +65,11 @@ function whole({ lang, code }: FoundRaw): string {
     const head = `#define _GNU_SOURCE\n${['stdio', 'stdlib', 'string', 'stdbool', 'stdatomic', 'unistd', 'errno', 'fcntl', 'signal', 'pthread', 'semaphore', 'sys/wait', 'sys/mman', 'sys/stat'].map((h) => `#include <${h}.h>`).join('\n')}\n`;
     return /\bint main\(/.test(code) ? `${head}${code.replace(/^#include .*\n?/gm, '')}\n` : `${head}${out}\nint main(void) {\n${pad(main)}\n    return 0;\n}\n`;
   }
+  if (lang === 'dart' && !/\bmain\(/.test(code)) {
+    const imports = (code.match(/^import .*;$/gm) ?? []).join('\n');
+    const [out, main] = apart(code.replace(/^import .*;\n?/gm, ''), /^(@\w+|((abstract|sealed|final|base|interface|mixin) )*(class|enum|mixin|extension|typedef) |((Future|Stream|List|Map|Set|Iterable|void|int|double|num|bool|String|[A-Z]\w*)(<.*>)?\??|\(.*\)) \w+(<\w+>)?\(.*(\{|=>.*|\()$)/);
+    return `${imports}\n${out}\nFuture<void> main() async {\n${pad(main)}\n}\n`;
+  }
   return `${code}\n`;
 }
 /** The Kotlin compiler needs seconds to wake up. So all samples are translated at once, each in a package of its own. */
@@ -87,6 +92,10 @@ if (kotlin.length && kotlinc && lib) {
     bad.push(`kotlin: does not compile\n${(e as { stderr: string }).stderr.slice(0, 3000)}`);
   }
 }
+const dart = process.env.DART ?? (process.env.PATH ?? '').split(delimiter).map((p) => join(p, 'dart')).find((p) => existsSync(p));
+/** With packages like http, if there is a Flutter project that knows them. */
+const packages = process.env.FLUTTER_PROJECT ? [`--packages=${join(process.env.FLUTTER_PROJECT, '.dart_tool', 'package_config.json')}`] : [];
+if (!dart && every.some((r) => r.lang === 'dart')) console.log('skip  dart: dart is not installed');
 const count: Record<string, number> = {};
 for (const [i, r] of every.entries()) {
   if (r.lang === 'kotlin') {
@@ -102,7 +111,7 @@ for (const [i, r] of every.entries()) {
   }
   const at = join(dir, `${r.lang}${i}`);
   mkdirSync(at);
-  const file = { java: 'Main.java', ts: 'main.ts', js: 'main.js', sh: '../main.sh', py: 'main.py', go: 'main.go', cs: 'Program.cs', php: 'main.php', rust: 'main.rs', c: 'main.c' }[r.lang];
+  const file = { java: 'Main.java', ts: 'main.ts', js: 'main.js', sh: '../main.sh', py: 'main.py', go: 'main.go', cs: 'Program.cs', php: 'main.php', rust: 'main.rs', c: 'main.c', dart: 'main.dart' }[r.lang];
   writeFileSync(join(at, file), whole(r));
   const run = (cmd: string, args: string[]) => execFileSync(cmd, args, { cwd: at, env, input: r.input ?? '', encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   try {
@@ -119,6 +128,10 @@ for (const [i, r] of every.entries()) {
     if (r.lang === 'php') got = run('php', [file]);
     if (r.lang === 'rust') (run('rustc', ['-A', 'warnings', '--edition', '2024', '-o', 'x', file]), (got = run(join(at, 'x'), [])));
     if (r.lang === 'c') (run('gcc', ['-O1', '-w', '-pthread', '-o', 'x', file]), (got = run(join(at, 'x'), [])));
+    if (r.lang === 'dart') {
+      if (!dart) continue;
+      got = run(dart, [...packages, '--enable-asserts', file]);
+    }
     if (r.lang === 'cs') {
       writeFileSync(join(at, 'cs.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><InvariantGlobalization>true</InvariantGlobalization><NuGetAudit>false</NuGetAudit><RestoreSources>$(MSBuildProjectDirectory)</RestoreSources></PropertyGroup></Project>');
       run(dotnet, ['build', '-v', 'q', '-o', 'out']);
@@ -136,10 +149,12 @@ if (langs.includes('ts'))
     const at = join(dir, `wrong${i}`);
     mkdirSync(at);
     writeFileSync(join(at, 'package.json'), '{"type":"module"}');
-    writeFileSync(join(at, w.lang === 'c' ? 'main.c' : 'main.js'), w.lang === 'c' ? whole(w) : w.code);
+    if (w.lang === 'dart' && !dart) continue;
+    const file = { c: 'main.c', dart: 'main.dart' }[w.lang as string] ?? 'main.js';
+    writeFileSync(join(at, file), w.lang === 'c' || w.lang === 'dart' ? whole(w) : w.code);
     try {
       if (w.lang === 'c') execFileSync('gcc', ['-O1', '-w', '-pthread', '-o', 'x', 'main.c'], { cwd: at, env, stdio: 'ignore' });
-      const got = execFileSync(w.lang === 'c' ? join(at, 'x') : w.lang === 'sh' ? 'bash' : process.execPath, w.lang === 'c' ? [] : w.lang === 'sh' ? ['main.js'] : ['--no-warnings', 'main.js'], { cwd: at, env, encoding: 'utf8', timeout: 6000, stdio: ['ignore', 'pipe', 'pipe'] });
+      const got = execFileSync(w.lang === 'c' ? join(at, 'x') : w.lang === 'sh' ? 'bash' : w.lang === 'dart' ? dart! : process.execPath, w.lang === 'c' ? [] : w.lang === 'sh' ? ['main.js'] : w.lang === 'dart' ? [...packages, '--enable-asserts', file] : ['--no-warnings', 'main.js'], { cwd: at, env, encoding: 'utf8', timeout: 6000, stdio: ['ignore', 'pipe', 'pipe'] });
       if (got.trimEnd() === w.out.trimEnd()) bad.push(`${w.lang} ${w.where}: the wrong word "${w.word}" prints the right thing`);
     } catch {
       // It does not even run. That is as wrong as it can be.

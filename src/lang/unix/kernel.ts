@@ -7,6 +7,7 @@ import type { Proc, SystemWorld } from './system.ts';
 import { human, size, when } from './tools.ts';
 
 Object.assign(HELP, {
+  lsof: 'lsof - which program has which file open?\n\n  sudo lsof +L1       deleted, but still open: these eat the disk\n  sudo lsof -i :3000  who is at this port?',
   strace: 'strace - what does a program ask the kernel for?\n\n  strace cat notes.txt\n  -f  also the programs that it starts\n  -e openat   only these calls',
   dmesg: 'dmesg - what the kernel has said since the start. Only root may read it.',
   mount: 'mount - hang a disk into the tree\n\n  mount                 what is there\n  sudo mount /dev/sdb1 /mnt',
@@ -31,10 +32,12 @@ const COUNT_CPU = 2;
 
 export interface Inside {
   procs: Proc[];
-  boot: number;
+  boot: () => number;
   /** Who works for how long at the start. */
   slow: () => [string, number][];
   alive: () => void;
+  /** What systemd-analyze can say about units. */
+  analyze: (x: Call) => number | undefined;
 }
 
 /** Two cores, and everybody who wants to work gets a piece. One step of niceness is worth a quarter. */
@@ -61,7 +64,7 @@ export const load = (procs: Proc[]): string[] => {
   return n < 0.05 ? ['0.15', '0.10', '0.08'] : [n, n * 0.62, n * 0.31].map((x) => x.toFixed(2));
 };
 
-export function kernel(m: Linux, w: SystemWorld & { name: string }, T: Record<string, Tool>, { procs, boot, slow, alive }: Inside): void {
+export function kernel(m: Linux, w: SystemWorld & { name: string }, T: Record<string, Tool>, { procs, boot, slow, alive, analyze }: Inside): void {
   const { fs, sh } = m;
   const G = 1073741824;
 
@@ -69,7 +72,8 @@ export function kernel(m: Linux, w: SystemWorld & { name: string }, T: Record<st
 
   for (const [p, n] of Object.entries(w.big ?? {})) {
     const abs = fs.abs(p.replace(/^~/, fs.users.get(m.user)!.home), '/');
-    const who = /^\/home\/([^/]+)/.exec(abs)?.[1] ?? 'root';
+    const home = /^\/home\/([^/]+)/.exec(abs)?.[1] ?? '';
+    const who = fs.users.has(home) ? home : 'root';
     if (!fs.is(abs)) (fs.mkdirs(parent(abs), who), fs.write(abs, '', who));
     fs.find(abs)!.extra = { size: bytesOf(n) };
   }
@@ -80,12 +84,25 @@ export function kernel(m: Linux, w: SystemWorld & { name: string }, T: Record<st
     for (const [p, k] of fs.all('/')) if (!/^\/(proc|dev)(\/|$)/.test(p)) (n++, (b += k.kind === 'file' ? size(k) : 0));
     return [b, n];
   };
+  /** Files that a program has open. If one is deleted, its place is only free when the program lets go. */
+  const held: { path: string; node: Inode; svc: string; pid: number }[] = [];
+  const open = () => held.filter((h) => procs.some((p) => p.pid === h.pid));
+  const lost = (h: (typeof held)[number]) => !fs.is(h.path) || fs.find(h.path) !== h.node;
   let begin: [number, number] | undefined;
-  m.ready = () => void (begin ??= now());
+  const start = m.ready;
+  m.ready = () => {
+    begin ??= now();
+    start();
+    for (const [p, n] of Object.entries(w.holds ?? {})) {
+      const pid = procs.find((q) => q.svc === n)?.pid;
+      if (pid !== undefined && fs.is(p, 'file') && !held.some((h) => h.path === p)) held.push({ path: p, node: fs.find(p)!, svc: n, pid });
+    }
+  };
   const used = (): [number, number] => {
     const [b, n] = now();
     const [b0, n0] = begin ?? [b, n];
-    return [Math.max(G / 5, Math.min(disk * G, (full - (full < disk ? 0.4 : 0)) * G + b - b0)), Math.min(inodes, taken + n - n0)];
+    const ghosts = open().filter(lost).reduce((t, h) => t + size(h.node), 0);
+    return [Math.max(G / 5, Math.min(disk * G, (full - (full < disk ? 0.4 : 0)) * G + b + ghosts - b0)), Math.min(inodes, taken + n - n0)];
   };
   if (w.disk || w.inodes)
     fs.room = (abs, isNew) => {
@@ -93,6 +110,30 @@ export function kernel(m: Linux, w: SystemWorld & { name: string }, T: Record<st
       const [b, n] = used();
       return b < disk * G * 0.999 && (!isNew || n < inodes);
     };
+  T.lsof = (x) => {
+    alive();
+    const only = x.a.includes('+L1');
+    const net = x.a.findIndex((y) => y.startsWith('-i'));
+    const rows: string[][] = [];
+    if (net >= 0) {
+      const port = /:(\d+)/.exec(x.a.slice(net).join(''))?.[1];
+      for (const p of procs) {
+        const at = p.port ?? (p.svc ? w.services?.[p.svc]?.port ?? (p.svc === 'ssh' ? 22 : undefined) : undefined);
+        if (at && (!port || String(at) === port) && (x.s.user === 'root' || x.s.user === p.user)) rows.push([p.comm, String(p.pid), p.user, 'IPv4', 'TCP', `${p.at?.startsWith('127.') ? '127.0.0.1' : '*'}:${at} (LISTEN)`]);
+      }
+      if (rows.length) x.io.out(`${'COMMAND'.padEnd(9)}${'PID'.padStart(5)} ${'USER'.padEnd(8)} TYPE NODE NAME\n${rows.map(([c, p, u, t, n, a]) => `${c!.slice(0, 9).padEnd(9)}${p!.padStart(5)} ${u!.padEnd(8)} ${t} ${n!.padEnd(4)} ${a}\n`).join('')}`);
+      return rows.length ? 0 : 1;
+    }
+    const files = x.a.filter((y) => !/^[-+]/.test(y)).map((y) => fs.abs(y, x.s.cwd));
+    for (const h of open()) {
+      if ((only && !lost(h)) || (files.length && !files.includes(h.path))) continue;
+      const p = procs.find((q) => q.pid === h.pid)!;
+      if (x.s.user !== 'root' && x.s.user !== p.user) continue;
+      rows.push([p.comm, String(p.pid), p.user, String(size(h.node)), lost(h) ? '0' : '1', `${h.path}${lost(h) ? ' (deleted)' : ''}`]);
+    }
+    if (rows.length) x.io.out(`${'COMMAND'.padEnd(9)}${'PID'.padStart(5)} ${'USER'.padEnd(8)}${'SIZE/OFF'.padStart(12)} NLINK NAME\n${rows.map(([c, p, u, n, l, a]) => `${c!.slice(0, 9).padEnd(9)}${p!.padStart(5)} ${u!.padEnd(8)}${n!.padStart(12)} ${l!.padStart(5)} ${a}\n`).join('')}`);
+    return rows.length ? 0 : 1;
+  };
   T.df = ({ a, io }) => {
     const i = a.some((x) => /^-\w*i/.test(x));
     const h = a.some((x) => /^-\w*h/.test(x));
@@ -108,8 +149,20 @@ export function kernel(m: Linux, w: SystemWorld & { name: string }, T: Record<st
       const can = i ? all : all * 0.95;
       return [k, f(all), f(u), f(Math.max(0, can - u)), `${Math.min(100, Math.ceil((u / can) * 100))}%`, at];
     });
-    const wid = [0, 1, 2, 3].map((k) => Math.max(...t.map((r) => r[k]!.length), i ? [10, 6, 5, 5][k]! : [10, 5, 4, 5][k]!));
-    io.out(`${'Filesystem'.padEnd(wid[0]!)} ${(i ? 'Inodes' : h ? 'Size' : '1K-blocks').padStart(wid[1]!)} ${(i ? 'IUsed' : 'Used').padStart(wid[2]!)} ${(i ? 'IFree' : 'Avail').padStart(wid[3]!)} ${i ? 'IUse%' : 'Use%'} Mounted on\n`);
+    // df --output=pcent /  only shows these columns.
+    const pick = a.map((x) => /^--output(?:=(.*))?$/.exec(x)).find(Boolean);
+    if (pick) {
+      const cols: Record<string, [name: string, at: number, wide: number]> = { source: ['Filesystem', 0, -14], size: [h ? 'Size' : '1K-blocks', 1, 5], used: ['Used', 2, 5], avail: [h ? 'Avail' : 'Available', 3, 5], pcent: ['Use%', 4, 4], target: ['Mounted on', 5, -1] };
+      const names = (pick[1] ?? 'source,size,used,avail,pcent,target').split(',');
+      const bad = names.find((k) => !cols[k]);
+      if (bad !== undefined) return io.err(`df: option --output: field '${bad}' unknown\nTry 'df --help' for more information.\n`), 1;
+      const say = [names.map((k) => cols[k]![0]), ...t.map((r) => names.map((k) => r[cols[k]![1]]!))];
+      const w2 = names.map((k, j) => Math.max(Math.abs(cols[k]![2]), ...say.map((r) => r[j]!.length)));
+      io.out(say.map((r) => `${r.map((c, j) => (cols[names[j]!]![2] < 0 ? (j === r.length - 1 ? c : c.padEnd(w2[j]!)) : c.padStart(w2[j]!))).join(' ')}\n`).join(''));
+      return 0;
+    }
+    const wid = [0, 1, 2, 3].map((k) => Math.max(...t.map((r) => r[k]!.length), i ? [10, 6, 5, 5][k]! : h ? [10, 5, 4, 5][k]! : [10, 5, 4, 9][k]!));
+    io.out(`${'Filesystem'.padEnd(wid[0]!)} ${(i ? 'Inodes' : h ? 'Size' : '1K-blocks').padStart(wid[1]!)} ${(i ? 'IUsed' : 'Used').padStart(wid[2]!)} ${(i ? 'IFree' : h ? 'Avail' : 'Available').padStart(wid[3]!)} ${i ? 'IUse%' : 'Use%'} Mounted on\n`);
     for (const r of t) io.out(`${r[0]!.padEnd(wid[0]!)} ${r[1]!.padStart(wid[1]!)} ${r[2]!.padStart(wid[2]!)} ${r[3]!.padStart(wid[3]!)} ${r[4]!.padStart(i ? 5 : 4)} ${r[5]}\n`);
     return 0;
   };
@@ -294,6 +347,8 @@ export function kernel(m: Linux, w: SystemWorld & { name: string }, T: Record<st
     return 0;
   };
   T['systemd-analyze'] = (x) => {
+    const other = analyze(x);
+    if (other !== undefined) return other;
     const list = slow();
     const s = (n: number) => (n < 1 ? `${Math.round(n * 1000)}ms` : `${n.toFixed(3)}s`);
     if (x.a[0] === 'blame') return x.io.out([...list].sort((a, b) => b[1] - a[1]).map(([n, t]) => `${s(t).padStart(8)} ${n}.service\n`).join('')), 0;

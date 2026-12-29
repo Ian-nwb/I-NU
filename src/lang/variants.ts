@@ -4,7 +4,7 @@
  */
 import type { Program } from './ast.ts';
 import { CodeError, program } from './parse.ts';
-import { paint, type Paint } from './paint.ts';
+import { paint, people, type Paint } from './paint.ts';
 import { print, type LangId, type Line, type Tok } from './print.ts';
 import { output } from './run.ts';
 
@@ -67,14 +67,18 @@ export interface Holed {
 }
 
 /** Real code, line by line. */
-export const plainLines = (code: string, lang: Paint): Line[] =>
-  code
+export function plainLines(code: string, lang: Paint): Line[] {
+  const lines = code
     .replace(/^\n+|\s+$/g, '')
     .split('\n')
-    .map((l) => {
+    .map((l): Line => {
       const ind = l.length - l.trimStart().length;
       return { ind: ind / 4, toks: paint(l.slice(ind), lang) };
     });
+  if (lang !== 'jsx' && lang !== 'tsx') return lines;
+  const toks = people(lines.map((l) => l.toks));
+  return lines.map((l, i) => ({ ...l, toks: toks[i]! }));
+}
 
 const same = (a: Line, b: Line) => a.ind === b.ind && a.toks.length === b.toks.length && a.toks.every((t, i) => t.s === b.toks[i]!.s);
 

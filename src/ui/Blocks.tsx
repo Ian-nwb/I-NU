@@ -1,11 +1,15 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Block, Dot, Edge } from '../content/types.ts';
 import { say } from '../content/words.ts';
 import { useSave } from '../state/save.ts';
 import { Inu, Rich } from './bits.tsx';
 import { Program, Raw } from './Code.tsx';
 import { Cpu } from './Cpu.tsx';
+import { ReactBox } from './ReactBox.tsx';
+import { RulesBox } from './RulesBox.tsx';
+import { ServeBox } from './ServeBox.tsx';
 import { FreeTerm, Shell } from './Term.tsx';
+import { Feel } from './Feel.tsx';
 import { Toy } from './Toy.tsx';
 import { Result, Try } from './Try.tsx';
 
@@ -117,6 +121,17 @@ function Graph({ nodes, edges, cap }: { nodes: Dot[]; edges: Edge[]; cap?: strin
   );
 }
 
+/** A React app and its code. */
+function Live({ b }: { b: Block & { b: 'react' } }) {
+  const app = useMemo(() => ({ ...b.app, code: b.code }), [b]);
+  return (
+    <div className="stack">
+      {!b.only && <Raw code={b.code} paint="jsx" file={b.app.name ?? 'App.jsx'} />}
+      <ReactBox app={app} />
+    </div>
+  );
+}
+
 export function Blocks({ blocks }: { blocks: Block[] }) {
   const { lang } = useSave();
   return (
@@ -222,7 +237,23 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
               </div>
             );
           case 'try':
-            return <Try key={i} kind={b.kind} code={b.code} db={b.db} task={b.task} />;
+            return <Try key={i} kind={b.kind} code={b.code} db={b.db} task={b.task} app={b.app} s={b.s} />;
+          case 'rules':
+            return (
+              <div key={i} className="stack">
+                <Raw code={b.code} paint="rules" file="firestore.rules" />
+                <RulesBox code={b.code} door={b.door} />
+              </div>
+            );
+          case 'serve':
+            return (
+              <div key={i} className="stack">
+                {!b.only && <Raw code={b.code} paint="js" file={b.s.name ?? 'server.js'} />}
+                <ServeBox code={b.code} s={b.s} />
+              </div>
+            );
+          case 'react':
+            return <Live key={i} b={b} />;
           case 'web':
             return (
               <div key={i} className="stack">
@@ -268,6 +299,8 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
             return <Shell key={i} lines={b.lines} x={b.x} />;
           case 'term':
             return <FreeTerm key={i} task={b.task} x={b.x} />;
+          case 'feel':
+            return <Feel key={i} />;
           case 'toy':
             return <Toy key={i} task={b.task} html={b.html} css={b.css} js={b.js} />;
           case 'phone':

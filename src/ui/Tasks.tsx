@@ -1,16 +1,21 @@
 /** All kinds of questions. They only show and collect; whether it is right is decided in content/judge.ts. */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { outputs, seeded, seedOf, shuffled, wrongSrc, type Answer } from '../content/judge.ts';
-import type { Task } from '../content/types.ts';
+import { huntedBy, inApp, type Task } from '../content/types.ts';
 import { head, say } from '../content/words.ts';
 import type { Tok } from '../lang/print.ts';
 import { cut, holed, holedCode, plainLines, put, ran, type Holed, type Ran } from '../lang/variants.ts';
+import { bare, servedBy, shorter, soft } from '../serve/fill.ts';
 import { useSave } from '../state/save.ts';
-import { Rich } from './bits.tsx';
+import { Icon, Rich } from './bits.tsx';
 import { Blocks, Preview } from './Blocks.tsx';
-import { Lines, Out, Program, Raw, Toks } from './Code.tsx';
+import { Lines, Out, path, Program, Raw, Toks, useCopy } from './Code.tsx';
+import { Mend } from './Mend.tsx';
+import { ReactBox } from './ReactBox.tsx';
+import { RulesBox } from './RulesBox.tsx';
+import { ServeBox } from './ServeBox.tsx';
 import { play } from './sound.ts';
-import { Term } from './Term.tsx';
+import { Reply, Term } from './Term.tsx';
 import { Result } from './Try.tsx';
 
 export type State = 'open' | 'right' | 'wrong' | 'shown';
@@ -63,12 +68,51 @@ function Output({ task, a, set, state, crossed, seed }: Props<'out', 'pick'>) {
     </>
   );
 }
-function SaysOut({ task, a, set, state, crossed, seed }: Props<'says', 'pick'>) {
+/** What stands on a page, as the tests see it: [Order] is a button, _Ana_ a field with a text, [x] a checkmark. */
+const Page = ({ t }: { t: string }) => (
+  <span className="seen">
+    {t.split('\n').map((l, i) => (
+      <span key={i}>
+        {l.split(/(\[[^\]]*\]|_[^_]*_)/).map((p, k) =>
+          /^\[( |x)\]$/.test(p) ? (
+            <i key={k} className="tick">
+              {p === '[x]' ? '✓' : ''}
+            </i>
+          ) : /^\[.*\]$/.test(p) ? (
+            <b key={k} className={p.endsWith('(off)]') ? 'off' : ''}>
+              {p.slice(1, -1).replace(' (off)', '')}
+            </b>
+          ) : /^_.*_$/.test(p) ? (
+            <i key={k}>{p.slice(1, -1) || '\u00a0'}</i>
+          ) : (
+            p
+          ),
+        )}
+      </span>
+    ))}
+    {!t && '(nothing)'}
+  </span>
+);
+/** The requests that a question is about. */
+const Requests = ({ all }: { all: string[] }) => (
+  <pre className="requests">
+    {all.map((t, i) => (
+      <span key={i} className={i === all.length - 1 ? 'last' : ''}>
+        {soft(shorter(bare(t)))}
+      </span>
+    ))}
+  </pre>
+);
+function SaysOut({ task, a, set, state, exam, crossed, seed }: Props<'says', 'pick'>) {
   const order = useMemo(() => shuffled(task.options.map((_, i) => i), seeded(seed)), [task, seed]);
+  const app = useMemo(() => task.app && { ...task.app, code: task.code }, [task]);
   return (
     <>
-      <Raw code={task.code} paint={task.paint} />
-      <Options n={task.options.length} order={order} a={a.i} set={(i) => set({ k: 'pick', i })} state={state} crossed={crossed} label={(i) => <pre className="screen">{task.options[i] || '(nothing)'}</pre>} />
+      {task.code && <Raw code={task.code} paint={task.paint} file={app ? (app.name ?? 'App.jsx') : task.hunt ? 'app.js' : task.serve ? (task.serve.name ?? 'server.js') : undefined} />}
+      {!!task.serve?.asks?.length && <Requests all={task.serve.asks} />}
+      <Options n={task.options.length} order={order} a={a.i} set={(i) => set({ k: 'pick', i })} state={state} crossed={crossed} label={(i) => (app && !task.log ? <Page t={task.options[i]!} /> : <pre className="screen">{(task.serve ? soft(task.options[i]!) : task.options[i]) || '(nothing)'}</pre>)} />
+      {app && !exam && (state === 'right' || state === 'shown') && <ReactBox live app={app} />}
+      {task.serve && !exam && (state === 'right' || state === 'shown') && <ServeBox code={task.hunt ? huntedBy(task.options[0]!) : task.code} s={task.serve} />}
     </>
   );
 }
@@ -88,8 +132,9 @@ function Value({ task, a, set, state }: Props<'value', 'text'>) {
 const how = (error?: string | null) => (!error ? 'It prints' : error.includes('never') ? 'It hangs' : 'It stops with an error');
 
 /** Code with holes. Tap a hole, then choose what belongs in it. */
-function Holes({ h, picks, set, state, exam, seed }: { h: Holed; picks: (number | null)[]; set: (p: (number | null)[]) => void; state: State; exam: boolean; seed: number }) {
+function Holes({ h, picks, set, state, exam, seed, file, code = '' }: { h: Holed; picks: (number | null)[]; set: (p: (number | null)[]) => void; state: State; exam: boolean; seed: number; /** A whole file. When it is right, it can be taken along. */ file?: string; code?: string }) {
   const [at, setAt] = useState(0);
+  const [copied, copy] = useCopy();
   const over = state === 'right' || state === 'shown';
   const orders = useMemo(() => h.holes.map((x, i) => shuffled(x.options.map((_, k) => k), seeded(seed + i))), [h, seed]);
   const hole = h.holes[at];
@@ -122,6 +167,17 @@ function Holes({ h, picks, set, state, exam, seed }: { h: Holed; picks: (number 
             return parts;
           }}
         />
+        {file && (
+          <div className="tools">
+            <span>{path(file)}</span>
+            {over && !exam && (
+              <button type="button" onClick={() => copy(`${code}\n`)}>
+                <Icon n={copied ? 'check' : 'copy'} s={15} />
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+            )}
+          </div>
+        )}
       </figure>
       {!over && hole && (
         <div className="choices">
@@ -171,14 +227,25 @@ function Fill({ task, a, set, state, exam, seed }: Props<'fill', 'holes'>) {
 }
 function FillRaw({ task, a, set, state, exam, seed }: Props<'fillraw', 'holes'>) {
   const h = useMemo(() => holed(task.code, (s) => plainLines(s, task.paint)), [task]);
+  const full = !exam && state !== 'open' && a.picks.every((p) => p !== null);
+  const app = useMemo(() => (task.app && full ? inApp(task.app, put(cut(task.code), a.picks as number[])) : null), [task, full, a]);
   return (
     <>
-      <Holes h={h} picks={a.picks} set={(picks) => set({ k: 'holes', picks })} state={state} exam={exam} seed={seed} />
+      <Holes h={h} picks={a.picks} set={(picks) => set({ k: 'holes', picks })} state={state} exam={exam} seed={seed} file={task.file} code={task.file && put(cut(task.code), []).replaceAll('‖', '|')} />
       {task.out && (state === 'right' || state === 'shown') && <Out live t={task.out} />}
-      {task.db && !exam && state !== 'open' && a.picks.every((p) => p !== null) && <Result live key={a.picks.join()} db={task.db} q={put(cut(task.code), a.picks as number[])} />}
-      {task.web && !exam && state !== 'open' && a.picks.every((p) => p !== null) && <Preview {...pageOf(task, a.picks as number[])} />}
+      {task.db && full && <Result live key={a.picks.join()} db={task.db} q={put(cut(task.code), a.picks as number[])} />}
+      {task.web && full && <Preview {...pageOf(task, a.picks as number[])} />}
+      {app && <ReactBox live key={a.picks.join()} app={app} />}
+      {task.serve && full && <Serving key={a.picks.join()} task={task} picks={a.picks as number[]} />}
+      {task.door && full && <RulesBox key={a.picks.join()} code={put(cut(task.code), a.picks as number[])} door={task.door} />}
+      {task.mongo && full && <Reply key={a.picks.join()} lines={put(cut(task.code), a.picks as number[])} x={{ ...task.mongo, mongo: true }} />}
     </>
   );
+}
+/** The server with what was chosen. The file with the holes is not always the one that starts. */
+function Serving({ task, picks }: { task: Task & { t: 'fillraw' }; picks: number[] }) {
+  const { code, s } = useMemo(() => servedBy(task, picks), [task, picks]);
+  return <ServeBox live code={code} s={s} />;
 }
 
 /** The page that comes out of it, with whatever was chosen, right or wrong. */
@@ -286,26 +353,29 @@ function Sort({ task, a, set, state, seed }: Props<'sort', 'sort'>) {
   const over = state === 'right' || state === 'shown';
   const home = (x: string) => task.bins.findIndex(([, l]) => l.includes(x));
   return (
-    <div className="sort">
-      {items.map((x) => {
-        const mine = a.bin[x];
-        const cls = over ? 'good' : state === 'wrong' && mine !== undefined && mine !== home(x) ? 'bad' : '';
-        return (
-          <div key={x} className={cls} role="radiogroup" aria-label={x}>
-            <p>
-              <Rich t={x} />
-            </p>
-            <div>
-              {task.bins.map(([name], b) => (
-                <button key={name} type="button" role="radio" aria-checked={mine === b} disabled={over} className={mine === b ? 'on' : ''} onClick={() => (play('tap'), set({ k: 'sort', bin: { ...a.bin, [x]: b } }))}>
-                  <Rich t={name} />
-                </button>
-              ))}
+    <>
+      {task.code && <Raw code={task.code} paint="rules" file="firestore.rules" />}
+      <div className="sort">
+        {items.map((x) => {
+          const mine = a.bin[x];
+          const cls = over ? 'good' : state === 'wrong' && mine !== undefined && mine !== home(x) ? 'bad' : '';
+          return (
+            <div key={x} className={cls} role="radiogroup" aria-label={x}>
+              <p>
+                <Rich t={x} />
+              </p>
+              <div>
+                {task.bins.map(([name], b) => (
+                  <button key={name} type="button" role="radio" aria-checked={mine === b} disabled={over} className={mine === b ? 'on' : ''} onClick={() => (play('tap'), set({ k: 'sort', bin: { ...a.bin, [x]: b } }))}>
+                    <Rich t={name} />
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        );
-      })}
-    </div>
+          );
+        })}
+      </div>
+    </>
   );
 }
 function Match({ task, a, set, state, seed }: Props<'match', 'match'>) {
@@ -361,7 +431,9 @@ function Do({ task, a, set, state }: Props<'do', 'typed'>) {
   return <Term x={task.x} lines={a.lines} set={(lines) => set({ ...a, lines })} over={state === 'right' || state === 'shown'} help={a.help} onHelp={(help) => set({ ...a, help })} />;
 }
 
-const VIEWS = { pick: Pick, out: Output, says: SaysOut, value: Value, fill: Fill, fillraw: FillRaw, bug: Bug, order: Order, sort: Sort, match: Match, do: Do } as unknown as Record<Task['t'], (p: Props<Task['t'], Answer['k']>) => ReactNode>;
+const Write = ({ task, a, set, state }: Props<'mend', 'wrote'>) => <Mend task={task} a={a} set={set} over={state === 'right' || state === 'shown'} />;
+
+const VIEWS = { pick: Pick, out: Output, says: SaysOut, value: Value, fill: Fill, fillraw: FillRaw, bug: Bug, order: Order, sort: Sort, match: Match, do: Do, mend: Write } as unknown as Record<Task['t'], (p: Props<Task['t'], Answer['k']>) => ReactNode>;
 
 export function TaskView({ task, a, set, state = 'open', exam = false, salt = 0, crossed = [] }: { task: Task; a: Answer; set: (a: Answer) => void; state?: State; exam?: boolean; salt?: number; crossed?: number[] }) {
   const View = VIEWS[task.t];

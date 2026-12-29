@@ -22,6 +22,8 @@ export interface User {
   home: string;
   groups: string[];
   shell: string;
+  /** Who that is, in the fifth field of /etc/passwd. */
+  note?: string;
   locked?: boolean;
 }
 /** What went wrong, in the words of Linux. */
@@ -34,6 +36,12 @@ export const last = (path: string): string => path.replace(/\/+$/, '').split('/'
 export class Files {
   root: Inode;
   users = new Map<string, User>();
+  /** Accounts that have been deleted. Their files stay, and only show a number. */
+  gone = new Map<string, number>();
+  /** How the owner of a file is shown. */
+  owner(n: { user: string }): string {
+    return this.users.has(n.user) ? n.user : String(this.gone.get(n.user) ?? n.user);
+  }
   groups = new Map<string, number>();
   private count = 2;
   readonly now: () => number;
@@ -51,6 +59,8 @@ export class Files {
   }
   /** The whole path, without . and .. */
   abs(path: string, cwd: string): string {
+    // An empty name is no name. Nothing is ever found there.
+    if (!path) return '/\u0000';
     const out: string[] = [];
     for (const p of (path.startsWith('/') ? path : `${cwd}/${path}`).split('/')) if (p === '..') out.pop();
     else if (p && p !== '.') out.push(p);
@@ -78,6 +88,17 @@ export class Files {
     }
     return at;
   }
+  /** The path without any links in it. */
+  real(abs: string, deep = 0): string {
+    let here = '';
+    const parts = abs.split('/').filter(Boolean);
+    for (const [i, name] of parts.entries()) {
+      const n = this.find(`${here}/${name}`, 'root', false);
+      if (n?.kind === 'link' && deep < 8) return this.real(this.abs([n.data, ...parts.slice(i + 1)].join('/'), here || '/'), deep + 1);
+      here += `/${name}`;
+    }
+    return here || '/';
+  }
   need(abs: string, who = 'root', follow = true): Inode {
     const n = this.find(abs, who, follow);
     if (!n) throw new Oops(NOT_THERE);
@@ -93,6 +114,7 @@ export class Files {
   }
   /** The folder in which something is created or deleted. */
   private folder(abs: string, who: string): Inode {
+    if (abs === '/\u0000') throw new Oops(NOT_THERE);
     const dir = this.need(parent(abs), who);
     if (dir.kind !== 'dir') throw new Oops('Not a directory');
     if (!this.may(who, dir, 2) || !this.may(who, dir, 1)) throw new Oops('Permission denied');
@@ -177,6 +199,15 @@ export class Files {
     dir.kids.set(last(abs), n);
     if (n.kind === 'dir') dir.links++;
     dir.time = this.now();
+  }
+  /** Everything that belonged to one name now belongs to another one. */
+  rename(old: string, now: string): void {
+    const go = (n: Inode) => {
+      if (n.user === old) n.user = now;
+      if (n.group === old) n.group = now;
+      n.kids.forEach(go);
+    };
+    go(this.root);
   }
   /** Takes away the name. The thing itself is gone when it has no name left. */
   drop(abs: string, who = 'root'): Inode {

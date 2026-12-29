@@ -9,12 +9,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { exercises, sessions } from '../src/content/collect.ts';
 import { COURSES, load } from '../src/content/courses.ts';
+import { linesOf } from '../src/lang/term.ts';
 import { Linux } from '../src/lang/unix/index.ts';
+import { unfinished } from '../src/lang/unix/parse.ts';
 import { SCENES } from './shell-scenes.ts';
 
 const only = process.argv[2];
 /** A world with its own files or services cannot be built outside. And a new key is different each time. */
-const plain = (x: object, text: string) => !Object.keys(x).some((k) => ['files', 'procs', 'services', 'missing', 'web', 'hosts', 'disk', 'inodes', 'big', 'stick', 'kernel', 'user'].includes(k)) && !/ssh-keygen|ssh |sudo |\/proc|strace|\bdate\b|ls -l|ls -i|\b(top|ps|free|df|du|dmesg|pstree|lsblk|mount|nice|renice|kill|pgrep|yes|jobs|sleep|umask|uptime|uname|whoami|id|hostname)\b/.test(text);
+const plain = (x: object, text: string) => !Object.keys(x).some((k) => ['files', 'procs', 'services', 'missing', 'web', 'hosts', 'disk', 'inodes', 'big', 'stick', 'kernel', 'user', 'lab', 'last', 'machines', 'programs', 'updates', 'certs', 'locked', 'win', 'mongo', 'ip'].includes(k)) && !/ssh-keygen|ssh |sudo |nmap|\/proc|strace|\bdate\b|ls -l|ls -i|\b(top|ps|free|df|du|dmesg|pstree|lsblk|mount|nice|renice|kill|pgrep|yes|jobs|sleep|umask|uptime|uname|whoami|id|hostname)\b/.test(text);
 await load();
 for (const c of COURSES.values()) {
   sessions(c).forEach(({ where, x, lines }, i) => {
@@ -30,7 +32,15 @@ let wrong = 0;
 let all = 0;
 for (const [name, text] of Object.entries(SCENES)) {
   if (only && !name.includes(only)) continue;
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines: string[] = [];
+  let half = '';
+  for (const l of linesOf(text)) {
+    half = half ? `${half}\n${l}` : l;
+    if (!l.startsWith('@') && unfinished(half)) continue;
+    lines.push(half);
+    half = '';
+  }
+  if (half) lines.push(half);
   const top = realpathSync(mkdtempSync(join(tmpdir(), 'uni-shell-')));
   const home = join(top, 'home/ana');
   mkdirSync(home, { recursive: true });
@@ -82,9 +92,13 @@ for (const [name, text] of Object.entries(SCENES)) {
     // Without -exec and pipes, the order in which find and tar see the files is a matter of chance. And our home has two more files.
     if (/^(find|tar|grep -r|du)\b|; tar/.test(l)) [a, b] = [a, b].map((t) => t.split('\n').filter((x) => !/\.(bashrc|profile|gitconfig)$/.test(x)).sort().join('\n')) as [string, string];
     // `ls` puts tabs between its columns, ours spaces. And outside, big letters come before all small ones.
-    if (/^ls\b(?!.* -\w*l)/.test(l)) [a, b] = [a, b].map((t) => t.split(/\s+/).sort().join('\n')) as [string, string];
+    if (/(^|; )ls\b(?!.* -\w*l)/.test(l)) [a, b] = [a, b].map((t) => t.split(/\s+/).sort().join('\n')) as [string, string];
+    // On a screen, `ls` puts quotes around names with blanks. Into a pipe it does not.
+    if (/; ls$/.test(l)) [a, b] = [a, b].map((t) => t.replace(/^'(.* .*)'$/gm, '$1')) as [string, string];
     // After a pull, the message names the address of the server, and outside that is a folder. So the names of these commits differ.
     if (/git pull/.test(text)) [a, b] = [a, b].map((t) => t.replace(/\b[0-9a-f]{7,40}\b/g, '(name)')) as [string, string];
+    // How many bytes went over the wire is only about right in ours.
+    if (/\brsync\b/.test(l)) [a, b] = [a, b].map((t) => t.replace(/^sent .*bytes\/sec$/gm, 'sent').replace(/speedup is [\d.,]+/g, 'speedup').replace(/^rsync error: .*$|\[\w+=[\d.]+\]|^created directory .*\n|^\.\/\n/gm, '')) as [string, string];
     if (a === b) return;
     wrong++;
     if (wrong <= 40) console.log(`\n── ${name}: ${l}\nreal:\n${a}\nours:\n${b}`);

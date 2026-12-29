@@ -64,7 +64,7 @@ export function Rich({ t }: { t: string }) {
 /** A long address, a path or a call without marks. */
 const ADDRESS = /(?=\S{10})\S*(?:[A-Za-z0-9][./\\=:(@_][A-Za-z0-9]|@[A-Z])/;
 function rich(t: string): ReactNode[] {
-  return t.split(/(\*\*.+?\*\*|`[^`]+`)/g).map((x, i) => (x.startsWith('**') ? <strong key={i}>{rich(x.slice(2, -2))}</strong> : x.startsWith('`') && x.length > 1 ? <code key={i}>{breaks(x.slice(1, -1))}</code> : ADDRESS.test(x) ? <Fragment key={i}>{breaks(x)}</Fragment> : x));
+  return t.split(/(\*\*.+?\*\*|`[^`]+`)/g).map((x, i) => (x.startsWith('**') ? <strong key={i}>{rich(x.slice(2, -2))}</strong> : x.startsWith('`') && x.length > 1 ? <code key={i}>{breaks(x.slice(1, -1))}</code> : ADDRESS.test(x) ? <Fragment key={i}>{breaks(x)}</Fragment> : / -\S/.test(x) ? <Fragment key={i}>{options(x)}</Fragment> : x));
 }
 /** Options like --staged stay in one piece. The browser would break them after the first line. */
 export const options = (t: string): ReactNode[] =>

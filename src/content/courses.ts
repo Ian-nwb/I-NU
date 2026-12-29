@@ -32,6 +32,13 @@ const FILES: Record<string, () => Promise<Course>> = {
   os: () => import('./os.ts').then((m) => m.default),
   aip: () => import('./aip.ts').then((m) => m.default),
   hci: () => import('./hci.ts').then((m) => m.default),
+  mm2: () => import('./mm2.ts').then((m) => m.default),
+  mo1: () => import('./mo1.ts').then((m) => m.default),
+  ia2: () => import('./ia2.ts').then((m) => m.default),
+  we1: () => import('./we1.ts').then((m) => m.default),
+  sam: () => import('./sam.ts').then((m) => m.default),
+  we2: () => import('./we2.ts').then((m) => m.default),
+  mo2: () => import('./mo2.ts').then((m) => m.default),
 };
 /** Which subjects can be opened. */
 export const OPEN = new Set(Object.keys(FILES));

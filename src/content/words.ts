@@ -64,7 +64,9 @@ export function say(text: string, lang: Real): string {
       // “{fns}” becomes “Methods” at the beginning of a sentence.
       return /^(fns?|arr|clss?|faces?)$/.test(k) && (at === 0 || /[.?!] $/.test(whole.slice(0, at))) ? word[0]!.toUpperCase() + word.slice(1) : word;
     });
-  return (lang === 'php' ? dollars(t) : t).replaceAll('`~', '`').replaceAll('\u2060', '');
+  // `~name` means: leave this alone. But `~/.ssh` is a path, and `~` is the home.
+  // The number and its percent sign stay on one line.
+  return (lang === 'php' ? dollars(t) : t).replace(/`~(?![/`])/g, '`').replaceAll('\u2060', '').replace(/(\d) %(?=[.,;:!?)”]|$| [a-z])/g, '$1\u00a0%');
 }
 /** For titles: always a capital in front. */
 export const head = (text: string, lang: Real): string => say(text, lang).replace(/^./u, (c) => c.toUpperCase());

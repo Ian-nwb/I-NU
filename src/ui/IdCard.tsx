@@ -38,8 +38,8 @@ export const useFace = (d: Pick<IdData, 'look' | 'photo' | 'pic'>): string => {
   return d.pic === 'cam' && d.photo ? d.photo : drawn;
 };
 
-/** The ID. Tap it, and it turns around. */
-export function IdCard({ d, print }: { d: IdData; print?: boolean }) {
+/** The ID. Tap it, and it turns around. The sticker says how far somebody has come. */
+export function IdCard({ d, print, sticker = ['1st', 'year'], stripe = 'Student' }: { d: IdData; print?: boolean; sticker?: [string, string]; stripe?: string }) {
   const [back, setBack] = useState(false);
   const face = useFace(d);
   return (
@@ -66,11 +66,11 @@ export function IdCard({ d, print }: { d: IdData; print?: boolean }) {
         <em>BSIT, Mobile and Web Applications</em>
         <Barcode text={d.no} />
         <span className="no">{d.no}</span>
-        <span className="stripe">Student</span>
+        <span className="stripe">{stripe}</span>
         <span className="sticker">
-          1st
+          {sticker[0]}
           <br />
-          term
+          {sticker[1]}
         </span>
       </span>
       <span className="side rear">

@@ -31,7 +31,9 @@ export type Answer =
   | { k: 'sort'; bin: Record<string, number> }
   | { k: 'match'; to: (number | null)[] }
   /** At a command line. `help` is how many lines of the solution were shown. */
-  | { k: 'typed'; lines: string[]; help: number };
+  | { k: 'typed'; lines: string[]; help: number }
+  /** A server, written by hand. `ok` when this text has answered everything. `help` counts the hints. */
+  | { k: 'wrote'; text: string; ok: boolean; help: number };
 
 export const blank = (t: Task): Answer => {
   switch (t.t) {
@@ -55,6 +57,8 @@ export const blank = (t: Task): Answer => {
       return { k: 'match', to: t.pairs.map(() => null) };
     case 'do':
       return { k: 'typed', lines: [], help: 0 };
+    case 'mend':
+      return { k: 'wrote', text: t.code, ok: false, help: 0 };
   }
 };
 
@@ -86,6 +90,8 @@ export function ready(t: Task, a: Answer): boolean {
       return a.to.every((x) => x !== null);
     case 'typed':
       return t.t === 'do' && play(t.x, a.lines).done.every(Boolean);
+    case 'wrote':
+      return a.ok;
   }
 }
 
@@ -125,13 +131,15 @@ export function judge(t: Task, a: Answer, lang: Real): number {
       return a.k === 'match' ? a.to.filter((x, i) => x === i).length / t.pairs.length : 0;
     case 'do':
       return a.k === 'typed' ? far(t.x, a.lines) : 0;
+    case 'mend':
+      return a.k === 'wrote' && a.ok ? 1 : 0;
   }
 }
 /** What the student had, for the review: in their own words, or how many parts were right. */
 export function mine(t: Task, a: Answer, lang: Real): { said: string } | { right: number; of: number } | null {
   if (a.k === 'pick') return a.i < 0 ? null : { said: t.t === 'out' ? outputs(t, lang)[a.i]! : t.t === 'says' ? t.options[a.i]! : say((t as Task & { t: 'pick' }).options[a.i]!, lang) };
   if (a.k === 'text') return a.s.trim() ? { said: a.s.trim() } : null;
-  if (a.k === 'bug' || a.k === 'order' || a.k === 'typed') return null;
+  if (a.k === 'bug' || a.k === 'order' || a.k === 'typed' || a.k === 'wrote') return null;
   const of = a.k === 'holes' ? a.picks.length : t.t === 'match' ? t.pairs.length : t.t === 'sort' ? t.bins.reduce((n, [, x]) => n + x.length, 0) : 1;
   return { right: Math.round(judge(t, a, lang) * of), of };
 }
@@ -155,5 +163,7 @@ export const best = (t: Task, lang: Real, wrongLine = 0): Answer => {
       return { ...b, to: b.to.map((_, i) => i) };
     case 'typed':
       return { ...b, lines: linesOf((t as Task & { t: 'do' }).x.way) };
+    case 'wrote':
+      return { ...b, text: (t as Task & { t: 'mend' }).way, ok: true };
   }
 };

@@ -922,4 +922,167 @@ export const SCENES: Record<string, string> = {
     chmod g-s,o-t team; stat -c %a team
     chmod u+s job.sh; chmod u=rwx job.sh; stat -c %a job.sh
   `,
+  columns: `
+    printf 'name,owner,until,cost\\nweb1,ana,,6\\ngpu-try,,,92\\n' > machines.csv
+    column -s, -t machines.csv
+    column -t -s, machines.csv | tail -1
+    printf 'a b\\nccc   d e\\n\\nlong one\\n' | column -t
+    printf 'a:b:c\\n1:22:3\\n' | column -t -s: -o ' | '
+    printf 'a b\\n1 2\\n' | column -t -N X,YY
+    printf 'rice 48\\nbread 4\\n' | column -t -R 2
+    printf '1\\n2\\n3\\n4\\n5\\n6\\n7\\n8\\n9\\n10\\n11\\n12\\n' | column -c 40
+    column nothing.csv
+    printf '' | column -t
+  `,
+  awk: `
+    printf 'rice 45 12\\neggs 9 60\\nsalt 12 0\\nadobo 85.5 4\\n' > shop.txt
+    printf 'name,city,age\\nAna,Cebu,19\\nBen,Davao,22\\nCarla,Cebu,20\\nDado,,31\\n' > a.csv
+    printf '10.0.0.1 GET / 200\\n10.0.0.2 GET /a 404\\n10.0.0.1 POST /b 500\\n10.0.0.3 GET / 200\\n' > log.txt
+    awk '{print $1}' shop.txt
+    awk '{print $2, $1}' shop.txt
+    awk '{print NF, $NF}' shop.txt
+    awk '$2 > 10' shop.txt
+    awk '$3 == 0 {print $1 " is gone"}' shop.txt
+    awk '{s += $2 * $3} END {print s, s / NR}' shop.txt
+    awk '{print NR ": " $0}' shop.txt
+    awk -F, 'NR > 1 {n[$2]++} END {for (c in n) print n[c], c}' a.csv | sort
+    awk -F, -v OFS=';' '{$1 = $1; print}' a.csv
+    awk -F, '$3 >= 20 && NR > 1 {print $1}' a.csv
+    awk 'BEGIN {print 1/3, 10/2, 2^10, 7%3, 1e6, 0.1+0.2}'
+    awk 'BEGIN {printf "%5.2f|%-8s|%05d|%x|%g|%%\\n", 3.14159, "ab", 42, 255, 0.00001234}'
+    awk '{c[$1]++} END {for (i in c) print c[i], i}' log.txt | sort -rn
+    awk '{print length($1), substr($1, 2, 3), toupper($1)}' shop.txt
+    awk '{gsub(/e/, "E"); print}' shop.txt
+    awk '{n = gsub(/o/, "<&>"); print n, $0}' shop.txt
+    awk 'BEGIN {n = split("a:b:c", x, ":"); print n, x[1], x[3]}'
+    awk 'BEGIN {print index("kape", "p"), match("kape123", /[0-9]+/), RSTART, RLENGTH}'
+    awk 'BEGIN {for (i = 1; i <= 3; i++) s = s i; print s; while (k < 2) print k++}'
+    awk '{if ($2 > 40) print $1, "dear"; else print $1, "cheap"}' shop.txt
+    awk '{print ($3 ? "there" : "gone")}' shop.txt
+    awk '$1 ~ /^[re]/' shop.txt
+    awk 'NR==2, NR==3' shop.txt
+    awk '$3 == 0 {exit 3} {print}' shop.txt; echo $?
+    awk -v min=20 '$2 > min {print $1}' shop.txt
+    awk 'function f(n) {return n < 2 ? 1 : n * f(n - 1)} BEGIN {print f(5)}'
+    awk 'max < $2 {max = $2; who = $1} END {print who, max}' shop.txt
+    awk '!seen[$1]++' log.txt
+    awk '{print $1 > ($2 > 20 ? "dear" : "cheap")}' shop.txt; cat dear cheap
+    awk '{$5 = "x"; print}' shop.txt
+    awk 'BEGIN {print (1 < 2), ("10" < "9"), (10 < 9)}'
+    echo "10 9" | awk '{print ($1 < $2), ($1 > $2)}'
+    awk '{a[NR] = $1} END {for (i = NR; i; i--) print a[i]}' shop.txt
+    awk -F'[ /]' '{print $2}' log.txt
+    echo "a b c" | awk '{print $2}'
+  `,
+  rsync: `
+    mkdir -p site/img site/empty; echo one > site/index.html; echo two > site/menu.html; echo pic > site/img/a.svg; echo x > site/.hidden
+    rsync -av site/ copy/
+    rsync -av site/ copy/
+    ls -A copy copy/img
+    echo three >> site/menu.html; rm site/index.html; echo new > site/zz.txt
+    rsync -avn --delete site/ copy/
+    ls copy
+    rsync -av site/ copy/
+    ls copy
+    rsync -av --delete site/ copy/
+    ls copy
+    rsync -a site other; ls other other/site
+    rsync -av site other/
+    rsync -r site/img/a.svg one.svg; cat one.svg
+    rsync -av --exclude '*.svg' --exclude .hidden site/ less/
+    find less | sort
+    rsync -av --exclude=img site/ less2/
+    mkdir -p days; rsync -a site/ days/mon/; echo four >> site/menu.html; rsync -av --link-dest=../mon site/ days/tue/
+    stat -c '%h %n' days/mon/menu.html days/tue/menu.html days/mon/zz.txt days/tue/zz.txt
+    cat days/mon/menu.html | wc -l; cat days/tue/menu.html | wc -l
+    rsync -a nope/ copy/; echo $?
+    rsync -v site/zz.txt copy/; rsync site copy; echo $?
+    chmod 600 site/zz.txt; rsync -a site/ copy/; stat -c '%a' copy/zz.txt
+    rm -r copy; rsync -a site/ copy; ls copy
+    rsync -a --delete site/img/ copy/; ls -A copy
+  `,
+  'careful scripts': `
+    printf '#!/usr/bin/env bash\\nset -euo pipefail\\necho start\\nfalse\\necho never\\n' > a.sh; bash a.sh; echo "code $?"
+    printf '#!/usr/bin/env bash\\necho start\\nfalse\\necho goes on\\n' > b.sh; bash b.sh; echo "code $?"
+    printf 'set -u\\necho "Hi $NAME"\\necho never\\n' > c.sh; bash c.sh; echo "code $?"
+    printf 'set -u\\necho "Hi \${NAME:-nobody}"\\n' > c2.sh; bash c2.sh; NAME=Ana bash c2.sh
+    printf 'set -e\\ncat nope.txt | sort\\necho after\\n' > d.sh; bash d.sh; echo "code $?"
+    printf 'set -eo pipefail\\ncat nope.txt | sort\\necho after\\n' > d2.sh; bash d2.sh; echo "code $?"
+    printf 'set -e\\nif grep -q x nope.txt 2>/dev/null; then echo yes; else echo no; fi\\nfalse || echo "it is fine"\\n! true\\necho end\\n' > e.sh; bash e.sh; echo "code $?"
+    printf 'T=$(mktemp -d)\\ntrap "rm -rf $T; echo clean" EXIT\\ntouch "$T/a"\\nls "$T"\\nexit 3\\n' > f.sh; bash f.sh; echo "code $?"
+    printf 'set -e\\ntrap '"'"'echo "line $LINENO failed" >&2'"'"' ERR\\necho a\\nls nope\\necho b\\n' > g.sh; bash g.sh; echo "code $?"
+    printf 'die() {\\n  echo "error: $*" >&2\\n  exit 1\\n}\\n[ $# -eq 1 ] || die "usage: h.sh FOLDER"\\n[ -d "$1" ] || die "$1 is no folder"\\necho "good: $1"\\n' > h.sh; bash h.sh; echo $?; bash h.sh nope; echo $?; mkdir yes; bash h.sh yes; echo $?
+    printf 'main() {\\n  local name=$1\\n  echo "in $name"\\n  return 4\\n}\\nmain x\\necho $?\\n' > i.sh; bash i.sh
+    printf 'for f in *.sh; do\\n  [[ $f == [ab].sh ]] && continue\\n  printf "%%s\\\\n" "$f"\\ndone\\n' > j.sh; bash j.sh
+    timeout 1 sleep 3; echo $?
+    timeout 5 echo quick; echo $?
+    flock -n x.lock echo alone; echo $?
+    mkdir -p a/b && mkdir -p a/b && echo twice; mkdir a; echo $?
+    ln -sfn a now; ln -sfn yes now; readlink now
+    command -v ls >/dev/null && echo there; command -v nope >/dev/null || echo "not there"
+    printf 'set -euo pipefail\\nn=0\\nfor i in 1 2 3; do\\n  n=$((n + i))\\ndone\\necho "$n"\\nwhile read -r a b; do echo "$b $a"; done < pairs.txt\\n' > k.sh; printf 'x 1\\ny 2\\n' > pairs.txt; bash k.sh
+    printf 'case "\${1:-}" in\\n  start|up) echo go ;;\\n  stop) echo halt ;;\\n  *) echo "usage: $0 start|stop"; exit 2 ;;\\nesac\\n' > l.sh; bash l.sh up; bash l.sh; echo $?
+    printf 'log() { printf "[%%s] %%s\\\\n" "x" "$*"; }\\nlog one two\\nif ! cp nope there 2>/dev/null; then log "no copy"; fi\\nreadonly A=1\\necho $A\\n' > m.sh; bash m.sh
+    printf 'set -e\\nf() { false; echo "in f"; }\\nif f; then echo yes; fi\\nf\\necho never\\n' > n.sh; bash n.sh; echo $?
+    printf 'a=1\\n(a=2; echo $a)\\necho $a\\ncd / && pwd\\n' > o.sh; bash o.sh; [ "$PWD" = "$HOME" ] && echo same
+  `,
+  'packed texts': `
+    printf 'one\\ntwo\\n' | gzip > a.gz; zcat a.gz; gunzip -c a.gz | wc -l; file -b a.gz; gzip -t a.gz && echo good
+    printf 'x\\n' > b.txt; gzip -c b.txt > c.gz; ls; gunzip c.gz; cat c; gzip -k b.txt; zcat b.txt.gz; zgrep x b.txt.gz; zgrep nope b.txt.gz; echo $?
+    printf 'no\\n' > d.gz; gzip -t d.gz; echo $?; zcat d.gz; echo $?; gunzip d.gz; echo $?
+    printf 'a 1\\nb 2\\n' | gzip | gunzip | tail -1; seq 400 | gzip > long.gz; head -c 200 long.gz > e.gz; gzip -t e.gz; echo $?
+  `,
+  'texts and conditions': `
+    printf 'cat <<EOF\\nHi $USERNAME, 1+1 is $((1+1))\\n  two "quotes" and a \\\\$dollar\\nEOF\\necho after\\n' > a.sh; USERNAME=ana bash a.sh
+    printf 'cat > out.txt <<"EOF"\\nHi $USER, \`date\`\\n\\\\tab\\nEOF\\ncat out.txt\\nsort <<END | head -1\\nb\\na\\nEND\\n' > b.sh; bash b.sh
+    printf 'if true; then\\n\\tcat <<-EOF\\n\\tone\\n\\t  two\\n\\tEOF\\nfi\\n' > c.sh; bash c.sh
+    x="a b"; [[ $x == "a b" ]] && echo same; [[ $x == a* ]] && echo starts; [[ $x == "a*" ]] || echo "a star in quotes"; [[ $x != b* ]] && echo no
+    [[ -z $nothing && -n $x ]] && echo both; [[ -z $x || $x ]] && echo one; [[ ! -e nope ]] && echo free; [[ ( 1 -eq 1 ) && 2 -gt 1 ]] && echo num
+    [[ 2026-06-01 =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})$ ]] && echo "\${BASH_REMATCH[1]} \${BASH_REMATCH[2]}"; [[ abc =~ ^(a|b)+$ ]] || echo not; [[ "a.c" =~ a\\.c ]] && echo dot
+    n=5; ((n > 3)) && echo big; ((n++)); echo $n; ((n += 4)); echo $n; ((n = n / 3, n--)); echo $n; echo $((n * 2 + 1)) $((2 ** 8)) $((n > 1 ? 7 : 8)); ((0)); echo $?
+    for ((i = 0; i < 3; i++)); do echo "i=$i"; done; for ((i=10; i>7; i-=2)); do echo $i; done
+    a=(one "two words" three); echo "\${a[0]} \${#a[@]} \${a[-1]}"; for x in "\${a[@]}"; do echo "<$x>"; done; a+=(four); echo "\${a[@]:1:2}" "\${!a[@]}"; a[1]=2; echo "\${a[*]}" 
+    args=(-l -a); echo "\${args[@]}"; empty=(); echo "[\${empty[@]}]" \${#empty[@]}; echo \${a[1]} \${#a[1]}
+    s=hello; s+=" you"; echo "$s"; echo "\${s:0:4}" "\${s: -3}" "\${s/l/L}" "\${s//l/L}" "\${s^}" "\${s^^}" "\${#s}" 
+    printf 'b\\na\\n' > 1.txt; printf 'a\\nc\\n' > 2.txt; diff <(sort 1.txt) <(sort 2.txt); comm -12 <(sort 1.txt) 2.txt; while read -r l; do echo "got $l"; done < <(cat 1.txt)
+    IFS=, read -r p q r <<< "x,y,z w"; echo "$q|$r"; IFS=:; line=a:b::c; for f in $line; do echo "[$f]"; done; unset IFS
+    mapfile -t rows < 1.txt; echo "\${#rows[@]} \${rows[1]}"; readarray -t rows <<< "k"; echo "\${rows[0]}" 
+    printf 'f() {\\n  local x=inner y\\n  y=3\\n  g\\n  echo "$x"\\n}\\ng() { echo "g sees $x"; z=5; }\\nx=outer\\nf\\necho "$x [$y] $z"\\n' > d.sh; bash d.sh
+    printf 'f() {\\n  declare -r A=1\\n  A=2\\n  echo "still $A"\\n}\\nf\\nreadonly B=1\\nB=2\\necho "B is $B"\\n' > e.sh; bash e.sh
+    printf 'set -x\\nx="a b"\\necho "$x" c\\ny=$(echo hi)\\nif [[ $y == hi ]]; then ls nope; fi\\nfor i in 1 2; do :; done\\n' > f.sh; bash f.sh; bash -x d.sh 2>&1 | head -3
+    printf 'echo one\\nif true; then\\n  echo two\\necho three\\n' > g.sh; bash g.sh; echo $?; bash -n g.sh; echo $?; bash -n f.sh; echo $?
+    printf 'echo one\\necho two )\\necho three\\n' > h.sh; bash h.sh; echo $?
+    printf 'echo one\\necho "two\\necho three\\n' > i.sh; bash i.sh; echo $?
+    printf 'exec > log.txt 2>&1\\necho in the log\\nls nope\\n' > j.sh; bash j.sh; echo "---"; cat log.txt
+    false | true; echo "\${PIPESTATUS[0]} \${PIPESTATUS[1]}"; false | true; echo $?; set -o pipefail; false | true; echo $?; set +o pipefail
+    echo x | while read -r a; do exit 7; done; echo "goes on $?"; (exit 4); echo $?; { echo a; echo b; } > both.txt; cat both.txt
+    printf 'while getopts "ab:" o; do\\n  case $o in\\n    a) echo "a" ;;\\n    b) echo "b is $OPTARG" ;;\\n    *) exit 2 ;;\\n  esac\\ndone\\nshift $((OPTIND - 1))\\necho "rest: $*"\\n' > k.sh; bash k.sh -a -b 5 x y
+    t=$'one\\ttwo\\nthree'; echo "$t"; echo 'it'"'"'s'; echo "a  b" | { read -r l; echo "$l"; }; printf '%s\\n' "$(printf 'x\\n\\n')" y
+    printf 'usage() {\\n  cat <<EOF\\nusage: $0 [-n] FOLDER\\nEOF\\n}\\nusage\\n' > l.sh; bash l.sh; v=\${HOME:?no home}; printf 'echo \${nope:?is missing}\\necho never\\n' > m.sh; bash m.sh; echo $?
+    function hey { echo "hey $1"; }; hey you; x=5; f() { x=6; }; f; echo $x; (x=7); echo $x; echo "$((x == 6))" 
+    echo {a,b}.txt file{1..3}; echo "$(( $(echo 5) + \${x} ))"; echo "today: $(date -d 2026-06-01 +%F)"; echo "\${x:-none} \${nix:-none} \${nix-none}" 
+    i=0; until ((i >= 2)); do i=$((i + 1)); echo $i; done; while :; do echo once; break; done; for i in 1 2 3; do [ $i = 2 ] && continue; echo $i; done
+  `,
+  'copies and second names': `
+    mkdir -p a/in; echo 1 > a/one; echo 2 > a/in/two; cp -al a b; cp -a a c; stat -c '%h %n' a/one b/one c/one a/in/two; echo 1b >> a/one; cat b/one c/one
+    diff -r a b; echo $?; diff -r a c; echo $?; diff -rq a c; echo $?; echo x > c/new; rm c/in/two; diff -r a c; echo $?; diff a c; echo $?; diff -u a/one c/one | tail -3
+    cp -l a/one a/again; stat -c %h a/one; cp -l a/one a/again; echo $?; rm a/one; cat a/again; stat -c %h a/again
+    rm -r a b c; mkdir a; echo 1 > a/one; echo 2 > a/two; rsync -a a/ d1/; rsync -a --link-dest=../d1 a/ d2/; stat -c '%h %n' d1/one d2/one; echo 3 >> a/two; rsync -a --link-dest=../d2 a/ d3/; stat -c '%h %n' d1/one d1/two d3/one d3/two; diff -r d2 d3
+  `,
+  'an empty room': `
+    sh -c 'nope'; echo $?; bash -c 'nope'; echo $?; sh -c 'echo hi; nope x'; X=5; export X; env -i sh -c 'echo "[$X]"'; env -i A=1 B=2 sh -c 'echo $A$B'
+    env -i PATH=/usr/bin:/bin sh -c 'echo $PATH; ls /nope'; echo $?; env -i A=1 env
+  `,
+  'empty names': `
+    [ -d "" ] && echo yes || echo no; [[ -e "" ]] && echo yes || echo no; x=; [[ -f $x ]] && echo yes || echo no; test -d ''; echo $?
+    ls ""; echo $?; cp "" x; echo $?; rm ""; echo $?; mkdir ""; echo $?; cd ""; echo $?; pwd
+    echo a > a.txt; cat a.txt ""; echo $?; touch ""; echo $?; echo b > ""; echo $?; mv "" b; echo $?; wc -l ""; echo $?
+  `,
+  'checked before use': `
+    printf '#!/usr/bin/env bash\\nFOLDER=$1\\ncd /srv/backup\\ncp $FOLDER/* .\\nif [ $? -ne 0 ]; then\\n  echo "Copy failed"\\nfi\\n' > a.sh; shellcheck -f gcc a.sh; echo $?
+    printf '#!/usr/bin/env bash\\nset -euo pipefail\\nsrc=\${1:?folder}\\ncd "$src"\\nday=\`date +%%F\`\\ntar -czf "/tmp/$day.tar.gz" .\\n' > b.sh; shellcheck -f gcc b.sh
+    printf 'echo hi $1\\n' > c.sh; shellcheck -f gcc c.sh; printf '#!/bin/bash\\necho "hi $1"\\n' > d.sh; shellcheck d.sh; echo $?
+    printf '#!/bin/bash\\ndir=/tmp/x\\nrm -rf "$dir/"*\\nrm -rf "$dir"/old\\nrm -rf "\${dir:?}/"*\\nunused=1\\nread name\\necho "$name" $y\\nls $@\\n' > e.sh; shellcheck -f gcc e.sh
+    printf '#!/bin/bash\\nf() { local a=$(date); echo "$a"; }\\nf\\nmkdir -p $(dirname "$1")\\n[ -f $1 ] && echo yes\\n[[ -f $1 ]] && echo yes\\ncd /x || exit 1\\n' > f.sh; shellcheck -f gcc f.sh
+  `,
 };
