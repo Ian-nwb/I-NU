@@ -18,19 +18,33 @@ export function occupy(): () => void {
 }
 export const quiet = (): Promise<void> => (busy ? new Promise((ok) => patient.push(ok)) : Promise.resolve());
 
-/** True as soon as everything can be drawn without waiting. False when somebody has left in the meantime. */
-export function ready(gl: WebGLRenderer, scene: Scene, camera: Camera, signal?: AbortSignal, most = 15000): Promise<boolean> {
-  // Asking for mistakes means waiting for the chip. There are none to be found on a phone.
-  gl.debug.checkShaderErrors = import.meta.env.DEV;
-  gl.compile(scene, camera);
+/** Waits until the chip has done everything that it was told so far. False when somebody has left in the meantime. */
+export function settled(gl: WebGLRenderer, signal?: AbortSignal, most = 15000): Promise<boolean> {
+  const c = gl.getContext() as WebGL2RenderingContext;
+  const mark = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  c.flush();
   const start = performance.now();
   return new Promise((ok) => {
     const look = () => {
       if (signal?.aborted) return ok(false);
-      const built = ((gl.info.programs ?? []) as unknown as { isReady: () => boolean }[]).every((p) => p.isReady());
-      if (built || performance.now() - start > most) return ok(true);
-      setTimeout(look, 24);
+      const done = !mark || c.isContextLost() || c.getSyncParameter(mark, c.SYNC_STATUS) === c.SIGNALED;
+      if (!done && performance.now() - start < most) return void setTimeout(look, 16);
+      c.deleteSync(mark);
+      ok(true);
     };
-    look();
+    // The answer never changes before the page has had its turn.
+    setTimeout(look, 0);
   });
+}
+
+/** True as soon as everything can be drawn without waiting. */
+export async function ready(gl: WebGLRenderer, scene: Scene, camera: Camera, signal?: AbortSignal): Promise<boolean> {
+  // Asking for mistakes means waiting for the chip. There are none to be found on a phone.
+  gl.debug.checkShaderErrors = import.meta.env.DEV;
+  gl.compile(scene, camera);
+  if (!(await settled(gl, signal))) return false;
+  // Some chips build with several hands, and are not done when they say so.
+  const programs = () => (gl.info.programs ?? []) as unknown as { isReady: () => boolean }[];
+  for (let i = 0; i < 400 && !signal?.aborted && !programs().every((p) => p.isReady()); i++) await new Promise((ok) => setTimeout(ok, 24));
+  return !signal?.aborted;
 }

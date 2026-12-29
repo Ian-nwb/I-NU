@@ -3,7 +3,7 @@ import { AmbientLight, DirectionalLight, HemisphereLight, MeshLambertMaterial, P
 import { cat } from './campus.ts';
 import { Kit } from './kit.ts';
 import { Character, type FaceId, type Look } from './person.ts';
-import { occupy, quiet, ready } from './ready.ts';
+import { occupy, quiet, ready, settled } from './ready.ts';
 
 const material = () => new MeshLambertMaterial({ vertexColors: true });
 
@@ -86,16 +86,15 @@ async function take(who: Model, { w = 240, h = 300, face, turn = 0.12, close: ne
   r.setSize(w, h, false);
   r.setClearColor(0, 0);
   await ready(r, scene, camera);
+  if (gl === r) r.render(scene, camera);
+  await settled(r);
+  gone();
   // Somebody has closed the studio in the meantime, or the phone has forgotten it.
   if (gl !== r || r.getContext().isContextLost()) {
-    gone();
     if (gl === r) close();
     return take(who, { w, h, face, turn, close: near, y }, tries - 1);
   }
-  r.render(scene, camera);
-  const url = r.domElement.toDataURL('image/png');
-  gone();
-  return url;
+  return r.domElement.toDataURL('image/png');
 }
 
 interface Order {
@@ -113,7 +112,7 @@ export function photo(who: Model, shot: Shot = {}): [picture: Promise<string>, n
   let order = orders.get(name);
   if (!order) {
     // The first one lets the campus go ahead. After that, the page gets its turn between two pictures.
-    const rest = orders.size ? 0 : 60;
+    const rest = orders.size ? 0 : 120;
     const mine: Order = {
       wanted: 0,
       picture: line.then(async () => {

@@ -67,7 +67,7 @@ export function Campus({ night, active, onItem, onSubject, onScene, onPlace, onM
       if (papers.current) o.observe(papers.current);
     };
     // First the paper with the next class, and then the building behind it. Somebody in a hurry can already go to class.
-    const frame = requestAnimationFrame(() => (later = setTimeout(build)));
+    const frame = requestAnimationFrame(() => (later = setTimeout(build, 60)));
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(later);
