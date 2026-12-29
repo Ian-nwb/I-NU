@@ -1,0 +1,61 @@
+name: Try phone
+
+# A search for one thing: which drawing makes the virtual phone fall over? This branch goes away afterwards.
+on:
+  push:
+    branches: [try-phone]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  phone:
+    name: ${{ matrix.try }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { try: 'as it is' }
+          - { try: 'no hidden studio' }
+          - { try: 'no 3D at all' }
+          - { try: 'no animations' }
+          - { try: 'campus stays visible' }
+          - { try: 'campus gone' }
+          - { try: 'plain board' }
+          - { try: 'as it is, guest', gpu: guest }
+          - { try: 'as it is, lavapipe', gpu: lavapipe }
+          - { try: 'as it is, swangle', gpu: swangle_indirect }
+          - { try: 'as it is, without vulkan', more: '-feature -Vulkan' }
+          - { try: 'as it is, level 35', level: 35 }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: The finished app of the last run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52459688586 --repo "$GITHUB_REPOSITORY" --name ian-nwb-university.apk --dir . || gh api "repos/$GITHUB_REPOSITORY/actions/runs/52459688586/artifacts" --jq '.artifacts[]|.name'
+          ls -l *.apk
+      - name: Let the virtual phone use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TRY: ${{ matrix.try }}
+        with:
+          api-level: ${{ matrix.level || 36 }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu ${{ matrix.gpu || 'swiftshader_indirect' }} ${{ matrix.more }} -noaudio -no-boot-anim -camera-back none -camera-front emulated
+          script: node mobile/try.mjs ian-nwb-university.apk
