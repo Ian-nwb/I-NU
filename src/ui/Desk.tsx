@@ -7,7 +7,6 @@ import { grade, gwa, points, remark, SCALE } from '../state/grades.ts';
 import { change, dropOut, fromText, getSave, setPhoto, toText, usePhoto, useSave, type Real } from '../state/save.ts';
 import { useBack } from './back.ts';
 import { Bar, Button, Icon, Inu, Says, type IconName } from './bits.tsx';
-import { Face } from './Campus.tsx';
 import { Drawer, NEEDED, passed } from './Certificate.tsx';
 import { useCopy } from './Code.tsx';
 import { IdCard, useFace } from './IdCard.tsx';
@@ -408,10 +407,6 @@ function About({ onClose }: { onClose: () => void }) {
         <p>It works without the internet. Nothing you do here leaves your device, and neither does your photo.</p>
         <p className="small">Version {VERSION}. Fonts: Besley, Atkinson Hyperlegible and Kalam, SIL Open Font License.</p>
       </section>
-      <div className="prof card">
-        <Face who="registrar" size={72} />
-        <p>“If you have read this far, you are the first one since 1998.”</p>
-      </div>
     </Page>
   );
 }

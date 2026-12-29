@@ -27,21 +27,6 @@ export const NAMES: Record<PersonId | 'inu', string> = {
   inu: 'Inu',
 };
 
-/** Open whenever you are hungry. */
-export const CANTEEN: SceneT = {
-  id: 'canteen',
-  after: 0,
-  title: 'What will it be?',
-  where: 'Canteen',
-  lines: [['manang', 'Next! What will it be, my dear?']],
-  choices: [
-    { say: 'Siomai rice, 55 pesos.', then: 'Six pieces, extra chili garlic, and Dodong takes one without asking. As it should be.' },
-    { say: '3-in-1 coffee.', then: 'It is mostly sugar. For two hours you understand everything.' },
-    { say: 'Only water. I am here for the electric fan.', then: 'Manang moves the fan a little in your direction. Nobody here is thrown out for being broke.' },
-    { say: 'Can I help with the dishes?', then: 'An hour later your hands are clean like never before, and lunch for tomorrow is paid.' },
-  ],
-};
-
 export const SCENES: SceneT[] = [
   {
     id: 'gate',

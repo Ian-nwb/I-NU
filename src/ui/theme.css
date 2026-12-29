@@ -334,7 +334,7 @@ code {
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: var(--rays), var(--maroon);
   color: #f3d3d8;
   border-top: 3px solid var(--gold);
@@ -364,7 +364,7 @@ code {
 .nav .spot {
   position: absolute;
   top: -0.95rem;
-  left: calc((var(--at) + 0.5) * 25% - 1.5rem);
+  left: calc((var(--at) + 0.5) * 20% - 1.5rem);
   width: 3rem;
   height: 3rem;
   border-radius: 50%;
@@ -3316,17 +3316,19 @@ fieldset {
 legend {
   padding: 0 0 0.4rem;
 }
-label.pick {
+.program {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 0.65rem;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem;
   align-items: center;
-  min-height: 2.6rem;
+  margin: 0;
+  font-weight: 700;
 }
-label.pick input {
-  width: 1.25rem;
-  height: 1.25rem;
-  accent-color: var(--blue);
+.program svg {
+  padding: 0.2rem;
+  border-radius: 50%;
+  color: var(--on-blue, #fff);
+  background: var(--blue);
 }
 .full span {
   text-decoration: line-through;
@@ -5363,4 +5365,460 @@ label.pick input {
 }
 .chat .tool small {
   color: var(--chalk-2);
+}
+
+/* -------------------------------------------------------------- tambay */
+
+.tambay {
+  display: grid;
+  gap: 1.15rem;
+  align-content: start;
+}
+.postcard {
+  position: relative;
+  display: grid;
+  transform: rotate(-0.5deg);
+}
+.postcard:nth-of-type(even) {
+  transform: rotate(0.6deg);
+}
+.postcard .to {
+  display: grid;
+  text-align: left;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0.55rem 0.55rem 0.8rem;
+  box-shadow: 0 2px 3px #0d143033, 0 12px 26px #0d143033;
+  transition: transform 0.22s var(--spring);
+}
+.postcard .to:active {
+  transform: scale(0.98);
+}
+.postcard img:not(.face) {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 17 / 10;
+  object-fit: cover;
+  background: var(--wall);
+}
+.postcard .to > span {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.6rem 0.35rem 0;
+  color: var(--ink-2);
+  line-height: 1.35;
+}
+.postcard .to b {
+  font: 800 1.25rem/1.2 var(--display);
+  color: var(--ink);
+}
+/* A yellow note on the picture: somebody was here and asked for you. */
+.wants {
+  position: absolute;
+  top: 0.95rem;
+  right: 0.9rem;
+  max-width: 74%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-align: left;
+  padding: 0.35rem 0.8rem 0.35rem 0.4rem;
+  background: #ffe04d;
+  color: #2e2000;
+  font-size: 0.9rem;
+  line-height: 1.25;
+  box-shadow: 0 6px 14px #0d143055;
+  transform: rotate(1.4deg);
+  clip-path: polygon(0 0, 100% 0, 100% 74%, calc(100% - 0.8rem) 100%, 0 100%);
+}
+.face.blank {
+  display: inline-block;
+  border-radius: 50%;
+  background: var(--wall-2);
+}
+
+/* -------------------------------------------------------------- places */
+
+.page.place {
+  --sky: linear-gradient(#ffeccc, #f3c98d);
+}
+.page.place.dark {
+  --sky: linear-gradient(#14122a, #3b2a3e);
+}
+.page.place.at-field,
+.page.place.at-gate,
+.page.place.at-train {
+  --sky: linear-gradient(#7db9ef, #cfe5fa 62%, #e4f1fc);
+}
+.page.place.at-field.dark,
+.page.place.at-gate.dark,
+.page.place.at-train.dark {
+  --sky: linear-gradient(#070a1c, #1b2145 62%, #27305f);
+}
+.page.place.at-library {
+  --sky: linear-gradient(#e3eee2, #a9c9b4);
+}
+.page.place.at-library.dark {
+  --sky: linear-gradient(#0b1420, #1c3a38);
+}
+.page.place.at-faculty {
+  --sky: linear-gradient(#eef2fa, #b9c7e2);
+}
+.page.place.at-faculty.dark {
+  --sky: linear-gradient(#0f1328, #2c2440);
+}
+.world {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--sky);
+}
+.world canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+  animation: arise 0.5s both;
+}
+@keyframes arise {
+  from {
+    opacity: 0;
+  }
+}
+.soon {
+  position: absolute;
+  inset: 0 2rem;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font: 700 1.2rem/1.35 var(--display);
+  color: #1c2440;
+}
+.dark .soon {
+  color: #e6eafb;
+}
+.tags {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tags button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+  padding: 0.16rem 0.6rem 0.2rem;
+  border-radius: 1rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1c2440;
+  background: #ffffffe8;
+  box-shadow: 0 2px 6px #0d143040;
+  pointer-events: auto;
+}
+.tags i,
+.crew i {
+  flex: none;
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 50%;
+  background: #e2434f;
+  box-shadow: 0 0 0 2px #fff;
+}
+/* Only down here. A dot that beats above the 3D picture makes some browsers forget to draw a part of it. */
+.crew i {
+  animation: beat-soft 1.6s ease-in-out infinite;
+}
+@keyframes beat-soft {
+  50% {
+    transform: scale(1.28);
+  }
+}
+/* What the voice in the ceiling says. */
+.speaker {
+  position: absolute;
+  top: 0.7rem;
+  left: 0.9rem;
+  right: 0.9rem;
+  margin: 0;
+  padding: 0.5rem 0.9rem 0.55rem;
+  border-radius: 0.7rem;
+  text-align: center;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #ffe27a;
+  background: #10162ee6;
+  animation: rise 0.3s both;
+  pointer-events: none;
+}
+.low {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+}
+.tip {
+  justify-self: center;
+  margin: 0 1rem 0.6rem;
+  padding: 0.4rem 1rem 0.45rem;
+  border-radius: 2rem;
+  text-align: center;
+  font-weight: 700;
+  color: #fff;
+  background: #10162ec9;
+  pointer-events: none;
+}
+.crew {
+  list-style: none;
+  margin: 0;
+  padding: 0.6rem 0.8rem calc(0.7rem + var(--low));
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  background: var(--rays), var(--maroon);
+  border-top: 3px solid var(--gold);
+  scrollbar-width: none;
+}
+.crew::before,
+.crew::after {
+  content: '';
+  margin: auto;
+}
+.crew button {
+  position: relative;
+  width: 4.7rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  line-height: 1.15;
+  color: #f8e3e6;
+}
+.crew .face,
+.crew .inu {
+  border-radius: 50%;
+  background: #fff3dc;
+  box-shadow: 0 0 0 2px var(--gold);
+  overflow: hidden;
+  transition: transform 0.2s var(--spring);
+}
+.crew button:active .face,
+.crew button:active .inu {
+  transform: scale(1.12);
+}
+.crew span:last-of-type {
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.crew i {
+  position: absolute;
+  top: 0;
+  right: 0.72rem;
+}
+
+/* A talk: paper at the bottom, the person above it. */
+.talk {
+  position: relative;
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.15rem 1rem calc(1rem + var(--low));
+  max-height: calc(100dvh - 14rem);
+  overflow-y: auto;
+  background: var(--paper);
+  color: var(--ink);
+  border-top: 3px solid var(--gold);
+  box-shadow: 0 -10px 30px #0d14303d;
+  animation: talk-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+@keyframes talk-in {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+.talk h2 {
+  justify-self: start;
+  margin: 0 0 -0.3rem;
+  padding: 0.14rem 0.75rem 0.2rem;
+  font: 800 1rem/1.3 var(--display);
+  color: #fff;
+  background: linear-gradient(90deg, var(--blue) 50%, var(--maroon) 50%);
+  border-radius: 0.35rem;
+}
+.talk .who {
+  margin: 0 0 -0.35rem;
+  font-size: 0.92rem;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+.talk .line {
+  position: relative;
+  display: block;
+  width: 100%;
+  text-align: left;
+  min-height: 4.6rem;
+  padding: 0 1.1rem 0.2rem 0;
+}
+/* The picture on your ID, held up to the light. */
+.talk .shown {
+  float: right;
+  width: 5.2rem;
+  height: auto;
+  margin: -0.2rem 0 0.4rem 0.9rem;
+  padding: 0.28rem 0.28rem 0.9rem;
+  background: #fff;
+  box-shadow: 0 5px 14px #0d143055;
+  transform: rotate(5deg);
+  animation: drop 0.4s var(--spring) both;
+}
+.saying {
+  margin: 0;
+  font-size: 1.14rem;
+  line-height: 1.42;
+}
+.saying span {
+  animation: word 0.14s both;
+}
+.saying.all span {
+  animation: none;
+}
+.saying.happens {
+  font-style: italic;
+  color: var(--ink-2);
+}
+.talk .on {
+  position: absolute;
+  right: 0.1rem;
+  bottom: 0.35rem;
+  border: 0.42rem solid transparent;
+  border-top-color: var(--gold-2);
+  border-bottom: 0;
+  animation: nudge 0.9s ease-in-out infinite;
+}
+@keyframes nudge {
+  50% {
+    transform: translateY(0.25rem);
+  }
+}
+.replies {
+  display: grid;
+  gap: 0.45rem;
+}
+.replies button {
+  text-align: left;
+  min-height: 2.85rem;
+  padding: 0.5rem 0.9rem 0.55rem;
+  border-radius: 0.8rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--paper-2);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  animation: reply 0.24s both;
+  transition: transform 0.16s var(--spring);
+}
+.replies button:active {
+  transform: scale(0.98);
+}
+@keyframes reply {
+  from {
+    transform: translateY(0.5rem);
+    opacity: 0;
+  }
+}
+.replies.told button {
+  animation: none;
+  opacity: 0.6;
+}
+.replies button.ok {
+  opacity: 1;
+  color: var(--ok);
+  background: var(--ok-bg);
+  box-shadow: inset 0 0 0 2px var(--ok);
+}
+.replies button.no {
+  opacity: 1;
+  color: var(--bad);
+  background: var(--bad-bg);
+  box-shadow: inset 0 0 0 2px var(--bad);
+}
+.quiz .after,
+.quiz,
+.dance,
+.penalty {
+  display: grid;
+  gap: 0.7rem;
+}
+.quiz .count {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+.quiz .why {
+  margin: 0;
+}
+.dance pre {
+  margin: 0;
+  padding: 0.7rem 0.95rem 0.8rem;
+  border-radius: 0.6rem;
+  font: 500 1rem/1.45 var(--mono);
+  color: var(--chalk);
+  background: var(--board);
+}
+.dance pre b {
+  color: #ffd76a;
+}
+.dance pre span.now {
+  color: #17203f;
+  background: #ffd76a;
+}
+.dance .pair {
+  display: grid;
+  gap: 0.4rem;
+}
+.penalty .three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+/* On a short phone the words come first, and then the view. */
+@media (max-height: 690px) {
+  .talk {
+    gap: 0.5rem;
+    padding-top: 0.85rem;
+    max-height: calc(100dvh - 9.5rem);
+  }
+  .talk .line {
+    min-height: 3.2rem;
+  }
+  .saying {
+    font-size: 1.06rem;
+    line-height: 1.36;
+  }
+  .replies {
+    gap: 0.35rem;
+  }
+  .replies button {
+    min-height: 2.5rem;
+    padding: 0.35rem 0.8rem 0.4rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crew i,
+  .talk .on,
+  .saying span {
+    animation: none;
+  }
 }

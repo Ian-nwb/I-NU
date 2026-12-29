@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { courseOf, load, useCourses } from '../content/courses.ts';
-import { CANTEEN, type SceneT } from '../content/scenes.ts';
+import type { PlaceId } from '../content/places.ts';
+import type { SceneT } from '../content/scenes.ts';
 import { next } from '../state/grades.ts';
 import { change, getSave, useSave } from '../state/save.ts';
 import type { Place } from '../three/campus.ts';
@@ -13,16 +14,19 @@ import { Enroll, Gate } from './Enroll.tsx';
 import { Exam } from './Exam.tsx';
 import { paintBars } from './bars.ts';
 import { openCover } from './motion.ts';
+import { PlaceView } from './Place.tsx';
 import { Player } from './Player.tsx';
 import { play, useSong } from './sound.ts';
 import { Table } from './Table.tsx';
+import { Tambay } from './Tambay.tsx';
 import { useBack } from './back.ts';
 
-type Tab = 'campus' | 'classes' | 'notes' | 'desk';
-type View = { v: 'subject'; id: string } | { v: 'paper'; id: string } | { v: 'item'; id: string } | { v: 'scene'; scene: SceneT } | { v: 'counter'; id: Counter };
+type Tab = 'campus' | 'classes' | 'tambay' | 'notes' | 'desk';
+type View = { v: 'subject'; id: string } | { v: 'paper'; id: string } | { v: 'item'; id: string } | { v: 'scene'; scene: SceneT } | { v: 'place'; id: PlaceId; first?: string } | { v: 'counter'; id: Counter };
 const TABS: [Tab, IconName, string][] = [
   ['campus', 'campus', 'Campus'],
   ['classes', 'book', 'Classes'],
+  ['tambay', 'talk', 'Tambay'],
   ['notes', 'notes', 'Notes'],
   ['desk', 'id', 'Registrar'],
 ];
@@ -98,8 +102,8 @@ function Inside({ night }: { night: boolean; fresh: boolean }) {
   const place = (p: Place) => {
     if (typeof p === 'number') (setYear(p), setTab('classes'));
     else if (p === 'registrar') setTab('desk');
-    else if (p === 'canteen') push({ v: 'scene', scene: CANTEEN });
-    else push({ v: 'counter', id: 'capstone' });
+    else if (p === 'roof') push({ v: 'counter', id: 'capstone' });
+    else push({ v: 'place', id: p });
   };
   /** The diploma takes the place of the stage. Going back from it does not lead to a second graduation. */
   const paper = (id: string) => setViews((all) => [...all.filter((v) => v.v !== 'paper'), { v: 'paper', id }]);
@@ -109,11 +113,16 @@ function Inside({ night }: { night: boolean; fresh: boolean }) {
       <Table />
       <main className={`shell${top ? ' under' : ''}`} inert={!!top}>
         <div className="tab" hidden={tab !== 'campus'}>
-          <Campus night={night} active={tab === 'campus' && !top} onItem={item} onSubject={subject} onScene={(scene) => push({ v: 'scene', scene })} onPlace={place} />
+          <Campus night={night} active={tab === 'campus' && !top} onItem={item} onSubject={subject} onScene={(scene) => push({ v: 'scene', scene })} onPlace={place} onMeet={(id, first) => push({ v: 'place', id, first })} />
         </div>
         {tab === 'classes' && (
           <div className="tab">
             <Classes year={year} setYear={setYear} onSubject={subject} />
+          </div>
+        )}
+        {tab === 'tambay' && (
+          <div className="tab">
+            <Tambay night={night} onPlace={(id, first) => push({ v: 'place', id, first })} />
           </div>
         )}
         {tab === 'notes' && (
@@ -143,6 +152,7 @@ function Inside({ night }: { night: boolean; fresh: boolean }) {
           {v.v === 'item' && (courseOf(v.id).tests.find((t) => t.id === v.id)?.pool ? <Exam course={courseOf(v.id)} id={v.id} onClose={pop} onNext={() => onward(v.id)} /> : <Player course={courseOf(v.id)} id={v.id} night={night} onClose={pop} onNext={() => onward(v.id)} />)}
           {v.v === 'paper' && (v.id === 'stage' ? <Stage onClose={pop} /> : <Certificate id={v.id} onClose={pop} />)}
           {v.v === 'scene' && <SceneView scene={v.scene} onClose={pop} />}
+          {v.v === 'place' && <PlaceView id={v.id} first={v.first} night={night} active={i === views.length - 1} onClose={pop} onItem={item} />}
           {v.v === 'counter' && <CounterPage id={v.id} onClose={pop} onLeave={() => setViews([])} />}
         </div>
       ))}

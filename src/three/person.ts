@@ -453,22 +453,27 @@ function shoes(k: Kit, kind: Shoes, x: number, y: number, z: number, skin: strin
   if (kind === 'boots') k.box(0.18, 0.11, 0.28, x, y, z, '#7a4a28').cyl(0.105, 0.1, 0.2, x, y + 0.13, z - 0.05, '#7a4a28').box(0.19, 0.03, 0.29, x, y - 0.045, z, '#3a2416', { r: 0.01 });
 }
 
-function buildBody(look: Look, standing: boolean): Kit {
+/** One leg and one shoe. */
+function leg(k: Kit, look: Look, s: number): void {
+  const long = look.wear === 'dress' || look.wear === 'terno';
+  const bottom: Bottom = long ? 'maxi' : (look.bottom ?? 'long');
+  const foot = look.shoes ?? 'black';
+  const x = s * 0.12;
+  if (bottom === 'long') k.pill(0.1, 0.34, x, 0.27, 0, look.legs);
+  else k.pill(0.072, 0.36, x, 0.26, 0, look.skin);
+  if (bottom === 'shorts') k.cyl(0.115, 0.135, 0.22, x, 0.42, 0, look.legs, { seg: 14 });
+  if (look.wear === 'pe' && bottom === 'long') k.box(0.02, 0.42, 0.05, s * 0.222, 0.27, 0, PAPERISH, { r: 0 });
+  if (foot === 'black' && bottom !== 'long') k.cyl(0.078, 0.078, 0.1, x, 0.13, 0, PAPERISH);
+  shoes(k, foot, x, 0.05, 0.05, look.skin);
+}
+
+function buildBody(look: Look, standing: boolean, withLegs = true): Kit {
   const k = new Kit();
   const { legs, wear, top } = look;
   const long = wear === 'dress' || wear === 'terno';
   const bottom: Bottom = long ? 'maxi' : (look.bottom ?? 'long');
-  const foot = look.shoes ?? 'black';
   if (standing) {
-    for (const s of [-1, 1]) {
-      const x = s * 0.12;
-      if (bottom === 'long') k.pill(0.1, 0.34, x, 0.27, 0, legs);
-      else k.pill(0.072, 0.36, x, 0.26, 0, look.skin);
-      if (bottom === 'shorts') k.cyl(0.115, 0.135, 0.22, x, 0.42, 0, legs, { seg: 14 });
-      if (wear === 'pe' && bottom === 'long') k.box(0.02, 0.42, 0.05, s * 0.222, 0.27, 0, PAPERISH, { r: 0 });
-      if (foot === 'black' && bottom !== 'long') k.cyl(0.078, 0.078, 0.1, x, 0.13, 0, PAPERISH);
-      shoes(k, foot, x, 0.05, 0.05, look.skin);
-    }
+    if (withLegs) for (const s of [-1, 1]) leg(k, look, s);
     if (bottom === 'skirt') {
       k.cyl(0.2, 0.33, 0.3, 0, 0.43, 0, legs, { seg: 20 });
       for (let i = 0; i < 12; i++) k.box(0.012, 0.29, 0.012, Math.cos((i / 12) * 6.283) * 0.27, 0.43, Math.sin((i / 12) * 6.283) * 0.27, shade(legs, 0.75), { r: 0, ry: -(i / 12) * 6.283, rz: 0 });
@@ -638,11 +643,11 @@ function shade(hex: string, by: number): string {
   return `#${part(16)}${part(8)}${part(0)}`;
 }
 
-function buildArms(look: Look, standing: boolean): Kit {
+function buildArms(look: Look, standing: boolean, sides: readonly number[] = [-1, 1]): Kit {
   const k = new Kit();
   const sleeve = SLEEVE[look.wear];
   const cloth = look.wear === 'varsity' ? PAPERISH : look.top;
-  for (const s of [-1, 1]) {
+  for (const s of sides) {
     if (standing) {
       const bare = sleeve === 'none' || sleeve === 'short' || sleeve === 'butterfly';
       k.pill(bare ? 0.066 : 0.075, 0.32, s * 0.31, 0.68, 0.02, bare ? look.skin : cloth, { rz: s * 0.16 }).ball(0.08, s * 0.36, 0.45, 0.04, look.skin);
@@ -695,17 +700,50 @@ export class Character {
   frozen = false;
   busy = true;
   calling = false;
+  /** Where the head turns to, in radians. */
+  gaze = 0;
+  /** How far it hangs down. For people who sleep in trains. */
+  droop = 0;
+  /** 0: stands. 1: walks. Only for people who were built with limbs. */
+  stride = 0;
+  /** How far the legs have come. */
+  step = 0;
+  /** What the arms do: 0 nothing, 1 wave, 2 up in the air, 3 on the hips. */
+  arms2: 0 | 1 | 2 | 3 = 0;
+  private readonly limbs: { legs: Group[]; hands: Group[] } | null = null;
+  private lift = 0;
+  private high = 0;
 
   constructor(
     readonly id: string,
     material: MeshLambertMaterial,
     readonly standing = false,
     look: Look,
+    /** Legs and arms that can move, for people who walk around. */
+    limbs = false,
   ) {
     this.phase = [...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) * 0.37;
     this.blinkAt = 1 + (this.phase % 4);
-    this.body = buildBody(look, standing).bake(material);
-    this.arms = buildArms(look, standing).bake(material);
+    this.body = buildBody(look, standing, !limbs).bake(material);
+    this.arms = limbs ? new ThreeMesh() : buildArms(look, standing).bake(material);
+    if (limbs) {
+      /** A part that turns around a joint. */
+      const joint = (k: Kit, x: number, y: number): Group => {
+        const g = new Group();
+        const m = k.bake(material);
+        m.position.set(-x, -y, 0);
+        g.position.set(x, y, 0);
+        g.add(m);
+        this.group.add(g);
+        return g;
+      };
+      const legOf = (s: number) => {
+        const k = new Kit();
+        leg(k, look, s);
+        return joint(k, s * 0.12, 0.5);
+      };
+      this.limbs = { legs: [legOf(-1), legOf(1)], hands: [-1, 1].map((s) => joint(buildArms(look, true, [s]), s * 0.27, 0.9)) };
+    }
     const head = buildHead(look).bake(material);
     this.map = faceAtlas().clone();
     this.map.repeat.set(1 / COLUMNS, 1 / 2);
@@ -774,7 +812,28 @@ export class Character {
 
     this.headGroup.rotation.z = Math.sin(p * 0.8) * 0.05 + (talking ? Math.sin(now * 9) * 0.035 : 0);
     this.headGroup.rotation.x = talking ? Math.sin(now * 7) * 0.04 : Math.sin(p * 0.5) * 0.02;
+    if (this.droop) (this.headGroup.rotation.x += this.droop), (this.headGroup.rotation.z += this.droop * 0.5);
     this.headGroup.position.y = HEAD_Y + Math.sin(p * 1.7) * 0.008;
+    this.headGroup.rotation.y += (this.gaze - this.headGroup.rotation.y) * 0.12;
+    if (this.limbs) {
+      const swing = Math.sin(this.step) * this.stride;
+      const [left, right] = this.limbs.legs as [Group, Group];
+      left.rotation.x = swing * 0.62;
+      right.rotation.x = -swing * 0.62;
+      const [l, r] = this.limbs.hands as [Group, Group];
+      // Whoever talks needs at least one hand for it.
+      this.lift += ((talking ? 1 : 0) - this.lift) * 0.1;
+      l.rotation.x = -swing * 0.55;
+      r.rotation.x = swing * 0.55 - this.lift * (0.75 + Math.sin(now * 5.3) * 0.22);
+      // Up in the air, or only one of them, to say hello.
+      this.high += ((this.arms2 === 2 || this.arms2 === 1 ? 1 : 0) - this.high) * 0.16;
+      const wave = this.arms2 === 1 ? Math.sin(now * 11) * 0.3 : Math.sin(now * 7) * 0.14;
+      l.rotation.z = this.arms2 === 1 ? 0 : -this.high * (2.5 + wave);
+      r.rotation.z = this.lift * Math.sin(now * 3.1) * 0.12 + this.high * (2.5 + wave);
+      const bob = Math.abs(Math.cos(this.step)) * 0.035 * this.stride;
+      this.body.position.y = bob;
+      this.headGroup.position.y += bob;
+    }
     if (this.calling) {
       this.arms.position.y = 0.03 + Math.abs(Math.sin(now * 7)) * 0.09;
       this.arms.rotation.x = -0.12 - Math.abs(Math.sin(now * 7)) * 0.18;

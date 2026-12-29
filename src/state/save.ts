@@ -40,6 +40,8 @@ export interface Save {
   marks: Record<string, Mark>;
   /** Scenes on campus: which answer was given. */
   scenes: Record<string, number>;
+  /** What was said to whom, as dodong.lent. People remember. */
+  talks: Record<string, number>;
   /** How often the language was changed. */
   shifts: number;
   theme: 'auto' | 'day' | 'night';
@@ -50,7 +52,7 @@ export interface Save {
   /** Certificates and the diploma, with the day they were given. */
   papers: Record<string, number>;
 }
-export const EMPTY: Save = { v: 1, n: 0, enrolled: null, name: '', why: '', no: '', lang: 'java', look: START, pic: '3d', credited: [], classes: {}, open: {}, marks: {}, scenes: {}, shifts: 0, theme: 'auto', sound: true, music: true, at: 'fop', papers: {} };
+export const EMPTY: Save = { v: 1, n: 0, enrolled: null, name: '', why: '', no: '', lang: 'java', look: START, pic: '3d', credited: [], classes: {}, open: {}, marks: {}, scenes: {}, talks: {}, shifts: 0, theme: 'auto', sound: true, music: true, at: 'fop', papers: {} };
 const KEY = 'ian-nwb-university';
 const PHOTO = 'ian-nwb-university-photo';
 

@@ -1,5 +1,7 @@
 /** The photo studio: turns a character on a stand, and takes its picture. */
 import { AmbientLight, DirectionalLight, HemisphereLight, MeshLambertMaterial, PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer, CircleGeometry, Mesh, MeshBasicMaterial } from 'three';
+import { cat } from './campus.ts';
+import { Kit } from './kit.ts';
 import { Character, type FaceId, type Look } from './person.ts';
 
 const material = () => new MeshLambertMaterial({ vertexColors: true });
@@ -48,6 +50,32 @@ export function portrait(look: Look, { w = 240, h = 300, face, turn = 0.12, clos
   const url = r.domElement.toDataURL('image/png');
   who.dispose();
   cache.set(key, url);
+  return url;
+}
+
+/** The cat holds still for exactly one picture. */
+export function kitty(): string {
+  const old = cache.get('kitty');
+  if (old) return old;
+  const r = hidden();
+  if (!r) return '';
+  const scene = new Scene();
+  lights(scene);
+  const k = new Kit();
+  cat(k);
+  const m = k.bake(material(), false);
+  m.rotation.y = 0.25;
+  scene.add(m);
+  const camera = new PerspectiveCamera(24, 1, 0.1, 20);
+  camera.position.set(0, 0.42, 1.5);
+  camera.lookAt(0, 0.36, 0);
+  r.setPixelRatio(1);
+  r.setSize(160, 160, false);
+  r.setClearColor(0, 0);
+  r.render(scene, camera);
+  const url = r.domElement.toDataURL('image/png');
+  m.geometry.dispose();
+  cache.set('kitty', url);
   return url;
 }
 

@@ -60,12 +60,6 @@ export function Gate({ onEnroll, onTransfer }: { onEnroll: () => void; onTransfe
   );
 }
 
-const PROGRAMS: [string, string | null][] = [
-  ['BS Information Technology, Mobile and Web Applications', null],
-  ['BS Business Administration, major in Group Chats', 'Full'],
-  ['BS Civil Engineering, minor in Waiting for Cement', 'Full'],
-  ['AB Overthinking', 'Full since 1998'],
-];
 const WHY = ['I want to build things', 'The tuition', 'My mother said so', 'For the ID'];
 const BILL: [string, string][] = [
   ['Tuition, 96 units', 'at ₱0.00'],
@@ -215,13 +209,10 @@ export function Enroll({ onOut, onIn }: { onOut: () => void; onIn: () => void })
               </label>
               <fieldset>
                 <legend>Program</legend>
-                {PROGRAMS.map(([p, full], i) => (
-                  <label key={p} className={`pick${full ? ' full' : ''}`}>
-                    <input type="radio" name="program" defaultChecked={!i} disabled={!!full} />
-                    <span>{p}</span>
-                    {full && <em>{full}</em>}
-                  </label>
-                ))}
+                <p className="program">
+                  <Icon n="check" s={20} />
+                  BS Information Technology, Mobile and Web Applications
+                </p>
               </fieldset>
               <fieldset>
                 <legend>Why college?</legend>

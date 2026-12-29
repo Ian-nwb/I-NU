@@ -38,7 +38,7 @@ import { Kit, roomMaterial, type Glow } from './kit.ts';
 import { PEOPLE, randomLook } from './looks.ts';
 import { Character, type Look } from './person.ts';
 
-export type Place = 1 | 2 | 3 | 4 | 'registrar' | 'canteen' | 'roof';
+export type Place = 1 | 2 | 3 | 4 | 'registrar' | 'canteen' | 'roof' | 'gate' | 'library' | 'field';
 /** Who likes to be touched. */
 export type Pet = 'inu' | 'cat' | 'jeep' | 'cart';
 const GROUND = 2;
@@ -122,7 +122,7 @@ function ground(k: Kit): void {
 }
 
 /** The jeepney, as decorated as the law allows. */
-function jeepney(k: Kit): void {
+export function jeepney(k: Kit): void {
   const at = (x: number, y: number, z: number): [number, number, number] => [x, y, z];
   k.box(2.5, 0.72, 1, ...at(0, 0.78, 0), BLUE, { r: 0.08 }).box(2.1, 0.5, 0.94, ...at(-0.2, 1.34, 0), '#26314f', { r: 0.04 }).box(2.56, 0.12, 1.06, ...at(-0.12, 1.64, 0), MAROON, { r: 0.05 });
   k.box(2.52, 0.08, 1.02, ...at(0, 0.84, 0), GOLD, { r: 0.01 }).box(2.52, 0.05, 1.02, ...at(0, 0.6, 0), '#e2738f', { r: 0.01 });
@@ -135,7 +135,7 @@ function jeepney(k: Kit): void {
   for (let i = 0; i < 7; i++) k.box(0.2, 0.12, 0.03, ...at(-1.2 + i * 0.36, 1.78, 0.5), ['#f2b71f', '#e2738f', '#2fb36b', '#7fb7ff', '#f5f6fa', '#7a1526', '#f2b71f'][i]!, { r: 0 });
 }
 /** Fish balls, kikiam, kwek-kwek. The real reason why anybody comes to school. */
-function cart(k: Kit): void {
+export function cart(k: Kit): void {
   k.box(1.1, 0.5, 0.6, 0, 0.62, 0, '#f5f6fa', { r: 0.03 }).box(1.14, 0.08, 0.64, 0, 0.9, 0, '#8a5a3a', { r: 0.01 }).box(1.12, 0.14, 0.02, 0, 0.62, 0.31, '#d1551f', { r: 0 });
   k.cyl(0.2, 0.16, 0.1, -0.22, 0.98, 0, '#3a3f58').cyl(0.17, 0.17, 0.02, -0.22, 1.025, 0, '#d9a441');
   for (let i = 0; i < 6; i++) k.ball(0.04, -0.22 + Math.cos(i) * 0.09, 1.045, Math.sin(i * 1.3) * 0.09, '#f7d9a0');
@@ -177,7 +177,7 @@ function city(k: Kit): void {
       }
   }
 }
-function cloud(k: Kit, c: string): void {
+export function cloud(k: Kit, c: string): void {
   k.ball(1, 0, 0, 0, c, 1.5, 0.8, 0.8).ball(0.8, 1.3, -0.12, 0.1, c, 1.3, 0.75, 0.8).ball(0.72, -1.3, -0.16, 0, c, 1.35, 0.7, 0.8).ball(0.62, 0.45, 0.55, 0, c, 1.2, 0.85, 0.8);
 }
 
@@ -192,7 +192,7 @@ function windows(k: Kit, floor: number): void {
   k.box(0.56, 0.7, 0.05, 0, y + 0.92, 1.6, '#8fb4dc', { r: 0 });
 }
 
-function cat(k: Kit): void {
+export function cat(k: Kit): void {
   const c = '#e8a04c';
   k.pill(0.13, 0.16, 0, 0.17, 0, c, { rx: 0.25 }).ball(0.13, 0, 0.42, 0.06, c);
   for (const s of [-1, 1]) k.cyl(0, 0.05, 0.09, s * 0.07, 0.54, 0.05, c, { seg: 6, rz: s * -0.25 }).ball(0.016, s * 0.045, 0.43, 0.18, '#1b1e3c').pill(0.035, 0.08, s * 0.06, 0.06, 0.12, '#fff7ea');
@@ -414,9 +414,17 @@ export class Campus {
       return who;
     };
     stand({ ...look, face: look.face === 6 ? 3 : look.face, extra: [...look.extra, 'lace'] }, 0.35, 0.05, 6.2, -0.1, 1.05);
-    stand(PEOPLE.guard, 1.35, 0.05, 2.9, -0.25);
-    stand(PEOPLE.jomar, -1.25, 0.05, 5.2, 0.9, 0.9);
-    stand(PEOPLE.bea, -3.7, 0.05, 2.2, Math.PI);
+    /** Whoever stands here can be found somewhere else as well, and there they have time. */
+    const meet = (who: Character, place: Place) => {
+      const m = new Mesh(new BoxGeometry(0.95, 2, 0.95), new MeshBasicMaterial({ visible: false }));
+      m.position.y = 1;
+      m.userData.place = place;
+      who.group.add(m);
+      this.spots.push(m);
+    };
+    meet(stand(PEOPLE.guard, 1.35, 0.05, 2.9, -0.25), 'gate');
+    meet(stand(PEOPLE.jomar, -1.25, 0.05, 5.2, 0.9, 0.9), 'field');
+    meet(stand(PEOPLE.bea, -3.7, 0.05, 2.2, Math.PI), 'library');
     stand(PEOPLE.dodong, -4.3, 0.05, 2.6, Math.PI - 0.3);
     stand(PEOPLE.kaye, 2.2, GROUND + (year - 1) * FLOOR + 0.05, 1.05, 0, 0.74, [1.3, 4.2, 0.28]);
     stand(PEOPLE.manang, sides + 0.5, 0.05, 0.62 + WALL, 0, 0.8);
@@ -526,7 +534,7 @@ export class Campus {
     const turn = this.turn - way * 0.9;
     this.camera.position.set(Math.sin(turn) * far * Math.cos(up), 4.45 + Math.sin(up) * far, 1 + Math.cos(turn) * far * Math.cos(up));
     const to = this.goal;
-    const eye = to === null ? [0, 4.6] : typeof to === 'number' ? [0, GROUND + (to - 0.5) * FLOOR] : to === 'roof' ? [0, TOP] : [to === 'canteen' ? 2.8 : -2.8, 1];
+    const eye = to === null ? [0, 4.6] : typeof to === 'number' ? [0, GROUND + (to - 0.5) * FLOOR] : to === 'roof' ? [0, TOP] : [to === 'canteen' ? 2.8 : to === 'gate' ? 1.3 : to === 'field' ? -1.2 : -2.8, 1];
     this.look.x += (eye[0]! - this.look.x) * 0.16;
     this.look.y += (eye[1]! - this.look.y) * 0.16;
     this.camera.lookAt(this.look.x, this.look.y, 1);

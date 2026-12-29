@@ -226,6 +226,28 @@ for (let i = 0; i < CLASSES; i++) {
   await press('Done for now');
 }
 const before = await app.js(`document.querySelector('.slip h2').textContent`);
+
+// A break: down to the canteen, and somebody to talk to.
+await press('Tambay');
+await press('Canteen');
+await app.until(`!!document.querySelector('.crew button') && (!!document.querySelector('.tags [data-here]') || !!document.querySelector('.world canvas[hidden]'))`, 'the canteen is open', 60);
+await wait(3000);
+say('      The canteen is', (await app.js(`!!document.querySelector('.world canvas:not([hidden])')`)) ? 'drawn in 3D' : 'flat');
+shot('7-canteen');
+await press('Manang');
+await app.until(`!!document.querySelector('.talk .line')`, 'Manang has something to say', 60);
+await wait(2500);
+shot('8-talk');
+for (let i = 0; i < 8; i++) {
+  await app.js(`(document.querySelector('.talk .replies button') ?? document.querySelector('.talk .line'))?.click()`);
+  await wait(700);
+}
+must(await app.js(`!!document.querySelector('.talk, .crew')`), 'one can answer her');
+for (let i = 0; i < 4 && !(await app.js(`document.querySelector('.nav [aria-current]')?.textContent === 'Campus' && !document.querySelector('.world')`)); i++) {
+  shell('input', 'keyevent', 'KEYCODE_BACK');
+  await wait(900);
+}
+must((await app.js(`!document.querySelector('.world')`)) && inFront(), 'the back button leads out of the talk, out of the canteen, and back to the campus');
 app.close();
 
 say('Killing the app right after the last class, and opening it again at night');
@@ -237,7 +259,8 @@ await app.until(`!!document.querySelector('.slip')`, 'it starts again, and the s
 await wait(2500);
 must((await app.js(`document.querySelector('.slip h2').textContent`)) === before, `it goes on with “${before}”`);
 must(await app.js(`document.documentElement.dataset.theme === 'night'`), 'it notices that it is night');
-shot('7-night');
+must(await app.js(`JSON.parse(localStorage.getItem('ian-nwb-university')).talks['manang.met'] === 1`), 'and Manang still knows who you are');
+shot('9-night');
 app.close();
 
 const crash = shell('logcat', '-d', '-s', 'AndroidRuntime:E', 'chromium:E');

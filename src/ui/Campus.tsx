@@ -1,11 +1,12 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { COURSES, itemOf, TAUGHT } from '../content/courses.ts';
+import { itemOf } from '../content/courses.ts';
 import { SUBJECT } from '../content/curriculum.ts';
-import { NAMES, SCENES, type Choice, type SceneT } from '../content/scenes.ts';
-import type { Course } from '../content/types.ts';
+import { PLACE, type PlaceId } from '../content/places.ts';
+import { NAMES, type Choice, type SceneT } from '../content/scenes.ts';
 import { head, say } from '../content/words.ts';
 import { next, PASS } from '../state/grades.ts';
-import { change, useSave, type Save } from '../state/save.ts';
+import { current, waiting } from '../state/now.ts';
+import { change, useSave } from '../state/save.ts';
 import { Campus as World, type Pet, type Place } from '../three/campus.ts';
 import { PEOPLE } from '../three/looks.ts';
 import type { Look } from '../three/person.ts';
@@ -14,20 +15,8 @@ import { useBack } from './back.ts';
 import { Bar, Button, Icon, Inu } from './bits.tsx';
 import { NEEDED, Papers, passed } from './Certificate.tsx';
 import { puff } from './motion.ts';
+import { Someone, useLooking } from './Place.tsx';
 import { play, type Fx } from './sound.ts';
-
-/** The scene that is waiting. One after every class. */
-export const waiting = (s: Pick<Save, 'classes' | 'scenes'>): SceneT | null => {
-  const n = Object.keys(s.classes).length;
-  return SCENES.find((x) => x.after <= n && s.scenes[x.id] === undefined) ?? null;
-};
-/** The subject on the desk, or the first one that is not finished yet. */
-export const current = (s: Save): Course | null => {
-  const at = COURSES.get(s.at);
-  if (at && next(s, at)) return at;
-  const from = at ? TAUGHT.indexOf(at) : 0;
-  return [...TAUGHT.slice(from), ...TAUGHT.slice(0, from)].find((c) => next(s, c)) ?? null;
-};
 
 /** What animals and vehicles have to say. */
 const NOISE: Record<Pet, [Fx, string[]]> = {
@@ -38,7 +27,7 @@ const NOISE: Record<Pet, [Fx, string[]]> = {
 };
 let arrived = false;
 
-export function Campus({ night, active, onItem, onSubject, onScene, onPlace }: { night: boolean; active: boolean; onItem: (id: string) => void; onSubject: (id: string) => void; onScene: (s: SceneT) => void; onPlace: (p: Place) => void }) {
+export function Campus({ night, active, onItem, onSubject, onScene, onPlace, onMeet }: { night: boolean; active: boolean; onItem: (id: string) => void; onSubject: (id: string) => void; onScene: (s: SceneT) => void; onPlace: (p: Place) => void; onMeet: (p: PlaceId, who: string) => void }) {
   const save = useSave();
   const canvas = useRef<HTMLCanvasElement>(null);
   const papers = useRef<HTMLDivElement>(null);
@@ -83,6 +72,8 @@ export function Campus({ night, active, onItem, onSubject, onScene, onPlace }: {
   const item = it && itemOf(course, it.id);
   const all = course?.classes.length ?? 1;
   const scene = waiting(save);
+  /** When nothing happens by itself, somebody is looking for you. */
+  const looking = useLooking(save, night)[0];
   const hour = new Date().getHours();
   const time = night ? 'night' : hour < 8 ? 'dawn' : hour >= 16 && hour < 19 ? 'dusk' : 'day';
   return (
@@ -105,6 +96,15 @@ export function Campus({ night, active, onItem, onSubject, onScene, onPlace }: {
               <span>
                 <b>{scene.title}</b>
                 {scene.where}
+              </span>
+            </button>
+          )}
+          {!scene && looking && (
+            <button type="button" className="event" onClick={() => (play('tap'), onMeet(looking.place, looking.id))}>
+              <Someone id={looking.id} size={50} />
+              <span>
+                <b>{looking.name}</b>
+                {`${looking.why}, ${PLACE.get(looking.place)!.at}`}
               </span>
             </button>
           )}
