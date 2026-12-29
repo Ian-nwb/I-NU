@@ -39,8 +39,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 52459688586 --repo "$GITHUB_REPOSITORY" --name ian-nwb-university.apk --dir . || gh api "repos/$GITHUB_REPOSITORY/actions/runs/52459688586/artifacts" --jq '.artifacts[]|.name'
-          ls -l *.apk
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18118004917/zip" > ian-nwb-university.apk
+          ls -l *.apk && unzip -l ian-nwb-university.apk | grep -E 'AndroidManifest|classes.dex'
       - name: Let the virtual phone use the processor directly
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
