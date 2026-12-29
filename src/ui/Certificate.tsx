@@ -1,16 +1,17 @@
 /** What everybody comes for in the end: a certificate for every subject that is passed, and the degree when there is nothing left. */
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { CLASSES, COURSES } from '../content/courses.ts';
 import { SUBJECT, SUBJECTS } from '../content/curriculum.ts';
 import { grade, gwa, PASS, points, remark } from '../state/grades.ts';
 import { change, usePhoto, useSave, type Save } from '../state/save.ts';
-import { portrait } from '../three/studio.ts';
+import { photo as order } from '../three/studio.ts';
 import { useBack } from './back.ts';
 import { Bar, Button, Icon, Inu } from './bits.tsx';
 import { Face } from './Campus.tsx';
 import { confetti, puff } from './motion.ts';
 import { drawSheet } from './paper.ts';
+import { useShot } from './Photo.tsx';
 import { play, useSong } from './sound.ts';
 
 /** Opens a paper from anywhere: the id of a subject, "degree", or "stage" for the ceremony. */
@@ -76,7 +77,8 @@ export function Certificate({ id, onClose }: { id: string; onClose: () => void }
     const f = final(save, id) ?? 0;
     const date = new Date(save.papers[id] ?? Date.now()).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
     if (!save.papers[id]) change((s) => ({ papers: { ...s.papers, [id]: Date.now() } }));
-    void drawSheet({
+    const [picture, never] = save.pic === 'cam' && photo ? [Promise.resolve(photo), () => undefined] : order({ ...save.look, wear: 'toga', extra: save.look.extra.filter((x) => x === 'glasses' || x === 'beard'), face: 4 }, { w: 480, h: 600 });
+    void picture.then((me) => drawSheet({
       kind: degree ? 'diploma' : 'certificate',
       name: save.name,
       what: degree ? 'BSIT' : SUBJECT.get(id)!.title,
@@ -85,16 +87,19 @@ export function Certificate({ id, onClose }: { id: string; onClose: () => void }
       date,
       no: `${save.no}${degree ? '' : `-${id.toUpperCase()}`}`,
       prof: degree ? 'Ian-nwb' : course!.prof.name,
-      photo: save.pic === 'cam' && photo ? photo : portrait({ ...save.look, wear: 'toga', extra: save.look.extra.filter((x) => x === 'glasses' || x === 'beard'), face: 4 }, { w: 480, h: 600 }),
+      photo: me,
       subjects: NEEDED.length,
       classes: degree ? CLASSES() : course!.classes.length,
-    }).then((u) => {
+    })).then((u) => {
       if (gone) return;
       setUrl(u);
       play('stamp');
       setTimeout(() => (play('pop'), confetti(80)), 380);
     });
-    return () => void (gone = true);
+    return () => {
+      gone = true;
+      never();
+    };
   }, [id]);
   return (
     <div className="page certificate">
@@ -190,7 +195,7 @@ export function Stage({ onClose }: { onClose: () => void }) {
   const [act, setAct] = useState(0);
   useBack(true, onClose);
   useSong('anthem', 1, 3);
-  const me = useMemo(() => portrait({ ...save.look, wear: 'toga', face: 4, extra: save.look.extra.filter((x) => x === 'glasses' || x === 'beard') }, { w: 520, h: 640, close: 0.86 }), [save.look]);
+  const me = useShot({ ...save.look, wear: 'toga', face: 4, extra: save.look.extra.filter((x) => x === 'glasses' || x === 'beard') }, { w: 520, h: 640, close: 0.86 });
   const g = gwa(NEEDED.map((s) => final(save, s.id) ?? 0)) ?? '1.00';
   const next = () => {
     if (act === 0) (play('gate'), setAct(1), setTimeout(() => play('whistle'), 700));
@@ -216,7 +221,7 @@ export function Stage({ onClose }: { onClose: () => void }) {
           <Face who="bea" size={76} />
           <Face who="dodong" size={76} />
         </div>
-        {act > 0 && <img className="hero" src={me} alt={`${save.name}, in a toga`} />}
+        {act > 0 && me && <img className="hero" src={me} alt={`${save.name}, in a toga`} />}
         {act > 0 && (
           <span className="dean">
             <Inu cap size={104} mood="proud" does={act === 2 ? 'dance' : undefined} />

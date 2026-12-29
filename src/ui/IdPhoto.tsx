@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { BOTTOMS, BRINGS, EXTRAS, FACES, HAIR_COLORS, LEGS, randomLook, SHOES, SKINS, STYLES, TOPS, WEARS } from '../three/looks.ts';
 import type { Look } from '../three/person.ts';
-import { portrait, Turntable } from '../three/studio.ts';
+import { Turntable, type Shot } from '../three/studio.ts';
 import { Button, Icon, Says } from './bits.tsx';
+import { useShot } from './Photo.tsx';
 import { play } from './sound.ts';
 
 const W = 480;
@@ -197,39 +198,24 @@ export function Booth({ onDone, onMaker }: { onDone: (photo: string) => void; on
   );
 }
 
-/** Pictures of all choices, one per frame, so that nothing gets stuck while they are drawn. */
-const line: (() => void)[] = [];
-let busy = false;
-const draw = (f: () => void) => {
-  line.push(f);
-  if (busy) return;
-  busy = true;
-  const step = () => {
-    line.shift()?.();
-    if (line.length) requestAnimationFrame(step);
-    else busy = false;
-  };
-  requestAnimationFrame(step);
-};
-type Shot = { close: number; y: number; turn: number };
 const HEAD: Shot = { close: 1.28, y: 0.14, turn: 0.32 };
 const CHEST: Shot = { close: 0.98, y: -0.28, turn: 0.22 };
 const WHOLE: Shot = { close: 0.62, y: -0.52, turn: 0.3 };
 const FEET: Shot = { close: 1.15, y: -0.98, turn: 0.5 };
+/** One choice, and how it would look on you. Only what can be seen is ordered. */
 function Thumb({ look, shot, name, on, pick }: { look: Look; shot: Shot; name: string; on: boolean; pick: () => void }) {
-  const [src, setSrc] = useState('');
   const ref = useRef<HTMLButtonElement>(null);
-  const key = JSON.stringify(look);
+  const [seen, setSeen] = useState(false);
+  const now = useShot(seen ? look : null, { w: 150, h: 150, ...shot });
+  // The old picture stays until the new one is there.
+  const last = useRef('');
+  if (now) last.current = now;
+  const src = last.current;
   useEffect(() => {
-    let gone = false;
-    const o = new IntersectionObserver(([e]) => {
-      if (!e?.isIntersecting) return;
-      o.disconnect();
-      draw(() => !gone && setSrc(portrait(look, { w: 150, h: 150, ...shot })));
-    });
+    const o = new IntersectionObserver(([e]) => setSeen(!!e?.isIntersecting));
     o.observe(ref.current!);
-    return () => ((gone = true), o.disconnect());
-  }, [key]);
+    return () => o.disconnect();
+  }, []);
   return (
     <button ref={ref} type="button" className={`thumb${on ? ' on' : ''}`} aria-pressed={on} onClick={() => (play('tap'), pick())}>
       <span>{src && <img src={src} alt="" />}</span>

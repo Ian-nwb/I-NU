@@ -5,12 +5,12 @@ import { forLang, type Course, type Note, type Page, type Task } from '../conten
 import { head, say } from '../content/words.ts';
 import { attended, bookmark, getSave, graded, useSave } from '../state/save.ts';
 import { next as following } from '../state/grades.ts';
-import { portrait } from '../three/studio.ts';
 import { useBack } from './back.ts';
 import { Bar, Button, Count, Inu, Pen, Rich, Says } from './bits.tsx';
 import { Blocks } from './Blocks.tsx';
 import { Finale } from './Finale.tsx';
 import { confetti, flip } from './motion.ts';
+import { Photo } from './Photo.tsx';
 import { play, useSong } from './sound.ts';
 import { TaskView, type State } from './Tasks.tsx';
 
@@ -175,7 +175,7 @@ export function Player({ course, id, night, onClose, onNext }: { course: Course;
             <i className="tray" aria-hidden="true" />
           </section>
           <div className="podium">
-            <img src={portrait(course.prof.look, { w: 420, h: 460, close: 1, turn: 0.28 })} alt="" />
+            <Photo who={course.prof.look} shot={{ w: 420, h: 460, close: 1, turn: 0.28 }} />
             <p className="bubble">{WORDS[(course.classes.indexOf(cls!) + course.id.length + WORDS.length) % WORDS.length]}</p>
           </div>
         </div>
