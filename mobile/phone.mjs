@@ -115,7 +115,7 @@ async function open() {
   };
   const until = async (code, what, seconds = 20) => {
     for (let i = 0; i < seconds * 5; i++) {
-      if (await js(code)) return must(true, what);
+      if (await js(code, Math.max(20, seconds))) return must(true, what);
       await wait(200);
     }
     shot('wrong');
@@ -249,20 +249,38 @@ for (let i = 0; i < 8; i++) {
   await wait(700);
 }
 must(await app.js(`!!document.querySelector('.talk, .crew')`), 'one can answer her');
-for (let i = 0; i < 4 && !(await app.js(`document.querySelector('.nav [aria-current]')?.textContent === 'Campus' && !document.querySelector('.world')`)); i++) {
-  shell('input', 'keyevent', 'KEYCODE_BACK');
-  await wait(900);
+/** The back button of the phone, until this is true. */
+const back = async (there) => {
+  for (let i = 0; i < 4 && !(await app.js(there)); i++) {
+    shell('input', 'keyevent', 'KEYCODE_BACK');
+    await wait(900);
+  }
+};
+// The other five, only to look inside.
+for (const name of ['Field', 'LRT', 'Gate', 'Library', 'Faculty room']) {
+  await back(`!document.querySelector('.world')`);
+  await press(name);
+  await app.until(`!!document.querySelector('.world') && (!!document.querySelector('.tags [data-here]') || !!document.querySelector('.world canvas[hidden]'))`, `${name}: somebody is there`, 60);
+  await wait(2500);
+  shot(`8-${name.split(' ')[0].toLowerCase()}`);
 }
+await back(`document.querySelector('.nav [aria-current]')?.textContent === 'Campus' && !document.querySelector('.world')`);
 must((await app.js(`!document.querySelector('.world')`)) && inFront(), 'the back button leads out of the talk, out of the canteen, and back to the campus');
 app.close();
 
-say('Killing the app right after the last class, and opening it again at night');
-shell('am', 'force-stop', appId);
-shell('cmd', 'uimode', 'night', 'yes');
-await wait(1000);
-app = await open();
-await app.until(`!!document.querySelector('.slip')`, 'it starts again, and the student is still enrolled');
-await wait(2500);
+say('Killing the app right after the last class, and opening it again, by day and by night');
+for (const night of [false, true]) {
+  shell('am', 'force-stop', appId);
+  // The whole phone changes its colors. It needs a moment for that.
+  if (night) (shell('cmd', 'uimode', 'night', 'yes'), await wait(6000));
+  await wait(1000);
+  app = await open();
+  await app.until(`!!document.querySelector('.slip')`, night ? 'and at night as well' : 'it starts again, and the student is still enrolled', 60);
+  await wait(2500);
+  const long = await app.js(`new Promise((ok) => { setTimeout(() => ok('none'), 1500); new PerformanceObserver((l) => ok(l.getEntries().sort((a, b) => b.duration - a.duration).slice(0, 4).map((e) => Math.round(e.duration) + ' ms after ' + Math.round(e.startTime)).join(', '))).observe({ type: 'longtask', buffered: true }); })`);
+  say('      First drawing after', await app.js(`Math.round(performance.getEntriesByType('paint')[0]?.startTime ?? -1)`), 'ms. The longest work:', long);
+  if (!night) app.close();
+}
 must((await app.js(`document.querySelector('.slip h2').textContent`)) === before, `it goes on with “${before}”`);
 must(await app.js(`document.documentElement.dataset.theme === 'night'`), 'it notices that it is night');
 must(await app.js(`JSON.parse(localStorage.getItem('ian-nwb-university')).talks['manang.met'] === 1`), 'and Manang still knows who you are');
