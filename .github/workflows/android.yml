@@ -97,6 +97,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The runner has no graphics chip. With the older swiftshader_indirect the whole virtual phone falls over in the first class, with swangle_indirect it does not.
       - name: Play it on a virtual phone
         if: github.ref_type == 'branch'
         timeout-minutes: 14
@@ -109,7 +110,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front emulated
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -camera-front emulated
           script: node mobile/phone.mjs ian-nwb-university.apk
 
       - uses: actions/upload-artifact@v7
