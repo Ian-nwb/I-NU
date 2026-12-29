@@ -1,62 +1,56 @@
 name: Try phone
 
-# A search for one thing: which drawing makes the virtual phone fall over? This branch goes away afterwards.
+# A search for one thing: why does a cold start take so long on the virtual phone? This branch can go away.
 on:
   push:
     branches: [try-phone]
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   phone:
-    name: ${{ matrix.try }}
+    name: cold start ${{ matrix.gpu }} ${{ matrix.level }}
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { try: 'no tray' }
-          - { try: 'no tray, again' }
-          - { try: 'no tray, no flip' }
-          - { try: 'no tray, no animations' }
-          - { try: 'no tray, plain sheet' }
-          - { try: 'no tray, no svg' }
-          - { try: 'no tray, no code' }
-          - { try: 'no tray, no strong' }
-          - { try: 'as it is, swangle', gpu: swangle_indirect }
-          - { try: 'as it is, guest', gpu: guest }
-          - { try: 'as it is, lavapipe', gpu: lavapipe }
-          - { try: 'no tray, swangle', gpu: swangle_indirect }
-          - { try: 'as it is, level 34', level: 34 }
+          - { gpu: swangle_indirect, level: 36 }
+          - { gpu: lavapipe, level: 36 }
+          - { gpu: swiftshader_indirect, level: 34 }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - name: The finished app of the last run
-        env:
-          GH_TOKEN: ${{ github.token }}
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build the app with a stopwatch in it
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18118004917/zip" > ian-nwb-university.apk
-          ls -l *.apk && unzip -l ian-nwb-university.apk | grep -E 'AndroidManifest|classes.dex'
+          npm ci --no-audit --no-fund
+          npm run android
+          node mobile/stopwatch.mjs
+          cd android && chmod +x gradlew
+          for try in 1 2 3; do ./gradlew --init-script ../mobile/mirror.init.gradle assembleRelease --console=plain -q && break; sleep 30; done
+          cp app/build/outputs/apk/release/app-release.apk ../ian-nwb-university.apk
       - name: Let the virtual phone use the processor directly
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
-        env:
-          TRY: ${{ matrix.try }}
         with:
-          api-level: ${{ matrix.level || 36 }}
+          api-level: ${{ matrix.level }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
           cores: 4
           ram-size: 4096M
           disable-animations: false
-          emulator-options: -no-window -gpu ${{ matrix.gpu || 'swiftshader_indirect' }} ${{ matrix.more }} -noaudio -no-boot-anim -camera-back none -camera-front emulated
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -camera-front emulated
           script: node mobile/try.mjs ian-nwb-university.apk
