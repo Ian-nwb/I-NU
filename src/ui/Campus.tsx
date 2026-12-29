@@ -99,7 +99,8 @@ export function Campus({ night, active, onItem, onSubject, onScene, onPlace, onM
         }
       />
       <div className="sky">
-        <canvas ref={canvas} hidden={flat} aria-label="The campus. Every floor is a year. Tap a floor to see its subjects." />
+        {/* A new day, a new look, a new canvas. The old one is given back to the phone at once. */}
+        <canvas key={`${night}${year}${JSON.stringify(save.look)}`} ref={canvas} hidden={flat} aria-label="The campus. Every floor is a year. Tap a floor to see its subjects." />
         {flat && <Inu cap size={160} />}
         <div className="today" ref={papers}>
           {scene && (

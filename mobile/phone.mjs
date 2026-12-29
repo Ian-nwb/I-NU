@@ -158,8 +158,7 @@ await app.until(`!!document.querySelector('.field input')`, 'a touch opens the g
 await wait(700);
 await app.touch('.field input');
 shell('input', 'text', 'Juan%sDela%sCruz');
-await wait(500);
-must((await app.js(`document.querySelector('.field input').value`)) === 'Juan Dela Cruz', 'the keyboard writes the name');
+await app.until(`document.querySelector('.field input').value === 'Juan Dela Cruz'`, 'the keyboard writes the name');
 shell('input', 'keyevent', 'KEYCODE_BACK');
 await wait(900);
 
@@ -187,7 +186,11 @@ if (yes) shell('input', 'tap', String((+yes[1] + +yes[3]) / 2), String((+yes[2] 
 await app.until(`!!document.querySelector('.frame.live, .frame.no')`, 'then there is a picture, or a way without one', 30);
 if (await app.js(`!!document.querySelector('.frame.live')`)) {
   await wait(1500);
-  await app.touch('.shutter .press');
+  // On a slow computer, the button may still move while the finger is on its way.
+  for (let i = 0; i < 3 && !(await app.js(`!!document.querySelector('.frame.taken')`)); i++) {
+    await app.touch('.shutter .press');
+    for (let k = 0; k < 40 && !(await app.js(`!!document.querySelector('.frame.taken')`)); k++) await wait(200);
+  }
   await app.until(`!!document.querySelector('.frame.taken')`, 'the picture is taken');
   shot('3-picture');
   await press('Print this on my ID');
@@ -204,8 +207,9 @@ await wait(1800);
 shot('4-id');
 await press('Go to campus');
 await app.until(`!!document.querySelector('.slip')`, 'the campus is there');
-await wait(2500);
 // Without a graphics card there is a flat dog instead of the building. Both are fine.
+await app.until(`!!document.querySelector('.sky canvas[data-drawn], .sky canvas[hidden]')`, 'and the building behind it', 60);
+await wait(2500);
 say('      The campus is', (await app.js(`!!document.querySelector('.sky canvas:not([hidden])')`)) ? 'drawn in 3D' : 'flat');
 shot('5-campus');
 
@@ -238,6 +242,7 @@ await press('Canteen');
 await app.until(`!!document.querySelector('.crew button') && (!!document.querySelector('.tags [data-here]') || !!document.querySelector('.world canvas[hidden]'))`, 'the canteen is open', 60);
 await wait(3000);
 say('      The canteen is', (await app.js(`!!document.querySelector('.world canvas:not([hidden])')`)) ? 'drawn in 3D' : 'flat');
+await app.until(`!document.querySelector('.crew .blank') || !!document.querySelector('.world canvas[hidden]')`, 'everybody in it has a face', 60);
 shot('7-canteen');
 await press('Manang');
 await app.until(`!!document.querySelector('.talk .line')`, 'Manang has something to say', 60);

@@ -513,7 +513,7 @@ export class Campus {
     };
     new ResizeObserver(fit).observe(canvas);
     fit();
-    void Promise.all(signs).then(() => premiere(this.renderer, this.scene, this.camera, this.stop.signal, () => (this.raf = requestAnimationFrame(this.loop)), this.free));
+    void Promise.all(signs).then(() => premiere(this.renderer, this.scene, this.camera, this.stop.signal, () => ((canvas.dataset.drawn = 'yes'), (this.raf = requestAnimationFrame(this.loop))), this.free));
   }
   private readonly free: () => void;
 
@@ -622,5 +622,6 @@ export class Campus {
     this.people.forEach((p) => p.who.dispose());
     this.scene.traverse((o) => o instanceof Mesh && o.geometry.dispose());
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }
