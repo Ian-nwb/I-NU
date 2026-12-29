@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-const { appId } = JSON.parse(readFileSync('capacitor.config.json', 'utf8'));
+const { appId, appName } = JSON.parse(readFileSync('capacitor.config.json', 'utf8'));
 const robot = readFileSync(new URL('robot.js', import.meta.url), 'utf8').replace(/;\s*$/, '');
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1e8 });
@@ -312,6 +312,19 @@ if (!inFront()) {
 }
 await app.until(`!!document.querySelector('.slip')`, 'the app is still there after that', 40);
 app.close();
+
+// Between all other apps: what does it say below the icon?
+shell('input', 'keyevent', 'KEYCODE_HOME');
+await wait(2000);
+const [wide, high] = shell('wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number);
+let label = false;
+for (let i = 0; i < 4 && !label; i++) {
+  shell('input', 'swipe', String(wide / 2), String(Math.round(high * 0.75)), String(wide / 2), String(Math.round(high * 0.2)), '300');
+  await wait(3000);
+  label = dialog().includes(`text="${appName}"`);
+}
+must(label, `below the icon it says “${appName}”`);
+shot('10-icon');
 
 const crash = shell('logcat', '-d', '-s', 'AndroidRuntime:E', 'chromium:E');
 if (/FATAL EXCEPTION/.test(crash)) problems.push(crash.slice(0, 3000));

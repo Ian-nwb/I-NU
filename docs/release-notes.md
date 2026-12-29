@@ -2,6 +2,8 @@
 
 ![Six screens of the app](https://raw.githubusercontent.com/Ian-nwb/Ian-nwb-University-/main/docs/screens.webp)
 
+**New in 1.1.1:** on your phone, the app is now called **INU**.
+
 ## New in 1.1: Tambay
 
 ![Six moments with people](https://raw.githubusercontent.com/Ian-nwb/Ian-nwb-University-/main/docs/places.webp)
