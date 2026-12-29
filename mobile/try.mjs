@@ -45,22 +45,17 @@ async function open() {
 const app = await open();
 await app.until(`!!document.querySelector('.gate')`, 'gate');
 say(await app.js(`navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0] + ' ' + (() => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return 'no webgl2'; const e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); })()`));
-const css = {
-  'no table': '.over .table-top{display:none!important}',
-  'no podium': '.podium{display:none!important}',
-  'no bubble': '.podium .bubble{display:none!important}',
-  'no tray': '.tray{display:none!important}',
-  'no foot': '.over .foot{display:none!important}',
-  'no bar': '.over .bar, .over .page > :first-child{display:none!important}',
-  'no board': '.chalkboard{visibility:hidden!important}',
-  'board without text': '.chalkboard h2,.chalkboard p{visibility:hidden!important}',
-  'other font': '.over *{font-family:sans-serif!important}',
-  'only board': '.over .table-top,.over .foot,.podium,.over .page > :first-child{display:none!important}',
-  'nothing': '.over > *{display:none!important}',
-  'plain class page': '.over *{animation:none!important;transition:none!important;border-image:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;mask:none!important;clip-path:none!important;transform:none!important}',
-  'no portrait': '.podium img{display:none!important}',
-}[TRY] ?? '';
+const has = (w) => TRY.includes(w);
+const css = [
+  has('no tray') && '.tray{display:none!important}',
+  has('no animations') && '*,*::before,*::after{animation:none!important;transition:none!important}',
+  has('plain sheet') && '.sheet{background:#fff!important;box-shadow:none!important;border-radius:0!important}.sheet::before,.sheet::after{display:none!important}',
+  has('no svg') && '.over svg{display:none!important}',
+  has('no code') && '.sheet pre,.sheet code,.sheet .code{display:none!important}',
+  has('no strong') && '.sheet strong,.sheet mark{background:none!important}',
+].filter(Boolean).join('\n');
 const js = {
+  'no tray, no flip': `Element.prototype.animate = () => ({ finished: Promise.resolve(), cancel() {}, finish() {}, addEventListener() {}, set onfinish(f) { f?.(); } });`,
   'no hidden studio': `const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) && !this.isConnected ? null : get.call(this, t, ...a); };`,
   'no 3D at all': `const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : get.call(this, t, ...a); };`,
 }[TRY] ?? '';
@@ -82,10 +77,17 @@ say('picture of the class', p?.length ?? 'NONE');
 if (!p) end('DIED at the class');
 await wait(4000);
 say('second picture', picture()?.length ?? 'NONE');
-for (let i = 0; i < 6; i++) {
-  await app.js(`document.querySelector('.foot .btn.main, .foot .btn.wide, .foot .btn')?.click()`);
-  await wait(1500);
+const robot = readFileSync('mobile/robot.js', 'utf8').replace(/;\s*$/, '').replace('await wait(40)', 'await wait(300)');
+await app.js(`window.done = null, (${robot})(120).then((r) => (window.done = r)), 1`);
+const where = `JSON.stringify({ n: document.querySelector('.count')?.textContent, h: document.querySelector('.over .sheet h2')?.textContent, in: [...new Set([...document.querySelectorAll('.over .sheet *, .over .says *')].map((e) => e.localName + (e.getAttribute('class') ? '.' + e.getAttribute('class') : '')))].join(' ').slice(0, 700) })`;
+let last = '';
+for (let i = 0; i < 90; i++) {
+  const done = await app.js('window.done && JSON.stringify(window.done)', 6000).catch(() => 'HANG');
+  if (done === 'HANG') { say('last page', last); end('DIED in the pages'); }
+  if (done) { say('finished', done); break; }
+  last = await app.js(where, 6000).catch(() => { say('last page', last); return end('DIED in the pages'); });
+  if (!picture()) { say('last page', last); end('DIED in the pages, at a picture'); }
 }
 const q = picture();
 say('picture later', q?.length ?? 'NONE');
-end(q ? 'LIVES' : 'DIED a few pages later');
+end(q ? 'LIVES' : 'DIED after the class');

@@ -18,21 +18,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { try: 'as it is' }
-          - { try: 'no table' }
-          - { try: 'no podium' }
-          - { try: 'no bubble' }
           - { try: 'no tray' }
-          - { try: 'no foot' }
-          - { try: 'no bar' }
-          - { try: 'no board' }
-          - { try: 'board without text' }
-          - { try: 'other font' }
-          - { try: 'only board' }
-          - { try: 'nothing' }
-          - { try: 'plain class page' }
-          - { try: 'straight to the pages' }
-          - { try: 'no portrait' }
+          - { try: 'no tray, again' }
+          - { try: 'no tray, no flip' }
+          - { try: 'no tray, no animations' }
+          - { try: 'no tray, plain sheet' }
+          - { try: 'no tray, no svg' }
+          - { try: 'no tray, no code' }
+          - { try: 'no tray, no strong' }
+          - { try: 'as it is, swangle', gpu: swangle_indirect }
+          - { try: 'as it is, guest', gpu: guest }
+          - { try: 'as it is, lavapipe', gpu: lavapipe }
+          - { try: 'no tray, swangle', gpu: swangle_indirect }
+          - { try: 'as it is, level 34', level: 34 }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
