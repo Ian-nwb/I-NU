@@ -425,7 +425,7 @@ export class Campus {
     meet(stand(PEOPLE.guard, 1.35, 0.05, 2.9, -0.25), 'gate');
     meet(stand(PEOPLE.jomar, -1.25, 0.05, 5.2, 0.9, 0.9), 'field');
     meet(stand(PEOPLE.bea, -3.7, 0.05, 2.2, Math.PI), 'library');
-    stand(PEOPLE.dodong, -4.3, 0.05, 2.6, Math.PI - 0.3);
+    meet(stand(PEOPLE.dodong, -4.3, 0.05, 2.6, Math.PI - 0.3), 'canteen');
     stand(PEOPLE.kaye, 2.2, GROUND + (year - 1) * FLOOR + 0.05, 1.05, 0, 0.74, [1.3, 4.2, 0.28]);
     stand(PEOPLE.manang, sides + 0.5, 0.05, 0.62 + WALL, 0, 0.8);
     stand({ ...PEOPLE.guard, wear: 'shirt', top: '#d1551f', style: 'cap', hair: '#f5f6fa', face: 4 }, -4.6, 0.05, 5.75, 0.35, 0.86);

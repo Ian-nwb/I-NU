@@ -37,6 +37,11 @@ const alive = () => {
 };
 process.on('uncaughtException', (e) => {
   say(String(e?.stack ?? e).slice(0, 1500));
+  if (alive()) {
+    say('In front:', shell('dumpsys', 'activity', 'activities').split('\n').filter((l) => /ResumedActivity/.test(l)).join(' ').trim());
+    say(shell('logcat', '-d', '-t', '40', '-s', 'AndroidRuntime:E', 'chromium:*', 'ActivityManager:W'));
+    shot('wrong');
+  }
   if (alive() || problems.length) {
     say(`\n${problems.length} problems:\n${[...new Set(problems)].join('\n')}`);
     process.exit(1);
@@ -201,11 +206,17 @@ await wait(2500);
 must(shared === 'ok' && /ChooserActivity|ResolverActivity|intentresolver/i.test(shell('dumpsys', 'activity', 'activities')), `and in the list of other apps (${shared})`);
 // The list closes when it wants to: on a slow computer, that can take a while.
 const inFront = () => shell('dumpsys', 'activity', 'activities').split('\n').some((l) => /ResumedActivity/.test(l) && l.includes(appId));
-for (let i = 0; i < 10 && !inFront(); i++) {
+for (let i = 0; i < 5 && !inFront(); i++) {
   shell('input', 'keyevent', 'KEYCODE_BACK');
-  await wait(1500);
+  // Whoever presses again too early closes the app as well.
+  for (let k = 0; k < 10 && !inFront(); k++) await wait(600);
 }
-await wait(700);
+await wait(1500);
+if (!inFront()) {
+  say('      The app went away together with the list. It comes back.');
+  shell('am', 'start', '-n', `${appId}/.MainActivity`);
+  await wait(2500);
+}
 
 await app.touch('.slip .btn');
 await app.until(`!!document.querySelector('.chalkboard')`, 'a touch opens the first class');

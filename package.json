@@ -22,6 +22,7 @@
     "check:mongo": "node --experimental-transform-types --no-warnings scripts/check-mongo.ts",
     "check:firestore": "node --experimental-transform-types --no-warnings scripts/check-firestore.ts",
     "check:look": "node scripts/check-look.mjs",
+    "postcards": "node scripts/postcards.mjs",
     "android": "npm run build && cap add android && node mobile/brand.mjs",
     "android:sync": "npm run build && cap sync android"
   },

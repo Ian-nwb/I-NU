@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: 'Besley Variable';
+        src: url('/node_modules/@fontsource-variable/besley/files/besley-latin-wght-normal.woff2') format('woff2');
+        font-weight: 400 900;
+      }
+      @font-face {
+        font-family: 'Atkinson';
+        src: url('/node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2');
+        font-weight: 200 800;
+      }
+      @font-face {
+        font-family: 'Kalam';
+        src: url('/node_modules/@fontsource/kalam/files/kalam-latin-700-normal.woff2') format('woff2');
+        font-weight: 700;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <!-- One place, alone on a page: ?set=canteen&night=1 -->
+    <script type="module">
+      import { COURSES, load } from '/src/content/courses.ts';
+      import { START } from '/src/three/looks.ts';
+      import { PlaceWorld } from '/src/three/place.ts';
+      const q = new URLSearchParams(location.search);
+      const set = q.get('set');
+      const { [set]: make } = await import(`/src/three/sets/${set}.ts`);
+      await load();
+      const cast = ['fop', 'itc', 'dsa', 'git'].map((id) => ({ id: `prof:${id}`, look: COURSES.get(id).prof.look, sign: COURSES.get(id).prof.name }));
+      window.world = new PlaceWorld(document.querySelector('canvas'), make, { look: START, night: q.get('night') === '1', cast, still: true, on: { tap() {}, arrive() {} } });
+    </script>
+  </body>
+</html>

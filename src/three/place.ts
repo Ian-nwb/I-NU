@@ -664,7 +664,8 @@ export class PlaceWorld {
     this.raf = requestAnimationFrame(this.loop);
     if (this.paused || document.hidden || ms - this.last < 15) return;
     const gap = ms - this.last;
-    const dt = Math.min(0.08, gap / 1000);
+    // Also on a slow phone, people walk as fast as people.
+    const dt = Math.min(0.25, gap / 1000);
     this.last = ms;
     this.pace(gap);
     this.tick(ms / 1000, dt);
@@ -760,7 +761,8 @@ export class PlaceWorld {
       if (spec.ghost) g.position.y = (spec.y ?? 0) + 0.12 + Math.sin(t * 1.1) * 0.07;
       who.update(t, now);
     }
-    this.set.tick?.(t, dt);
+    // A ball that flies in big steps flies through the net.
+    this.set.tick?.(t, Math.min(0.08, dt));
     for (const hit of this.spots) {
       const p = this.people.get(hit.userData.id as string)!;
       hit.position.copy(where(p));

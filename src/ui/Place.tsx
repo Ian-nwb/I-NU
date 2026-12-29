@@ -29,6 +29,9 @@ const SETS: Record<PlaceId, () => Promise<MakeSet>> = {
   faculty: () => import('../three/sets/faculty.ts').then((m) => m.faculty),
 };
 
+const PICTURES = import.meta.glob<string>('./art/places/*.webp', { eager: true, import: 'default', query: '?url' });
+export const postcard = (id: PlaceId, night: boolean): string => PICTURES[`./art/places/${id}${night ? '-night' : ''}.webp`]!;
+
 /** What people know about you. */
 export function factsOf(save: Save, night: boolean): Facts {
   const now = new Date();
@@ -85,7 +88,13 @@ export function Someone({ id, size = 52 }: { id: string; size?: number }) {
   const course = id.startsWith('prof:') ? COURSES.get(id.slice(5)) : undefined;
   const look = course?.prof.look ?? CAST[id];
   const src = look ? portrait(look, { w: 160, h: 160, close: 1.12 }) : id === 'miming' ? kitty() : '';
-  return src ? <img className="face" src={src} width={size} height={size} alt="" /> : <span className="face blank" style={{ width: size, height: size }} />;
+  if (src) return <img className="face" src={src} width={size} height={size} alt="" />;
+  // Without 3D there are no pictures of anybody.
+  return (
+    <span className="face blank" style={{ width: size, height: size, lineHeight: `${size}px` }} aria-hidden="true">
+      {(course?.prof.name ?? TALKS.get(id)?.name ?? '?').split(' ').at(-1)![0]}
+    </span>
+  );
 }
 
 export function PlaceView({ id, first, night, active, onClose, onItem }: { id: PlaceId; /** Somebody who wants to talk to you right away. */ first?: string; night: boolean; active: boolean; onClose: () => void; onItem: (id: string) => void }) {
@@ -203,6 +212,7 @@ export function PlaceView({ id, first, night, active, onClose, onItem }: { id: P
       <Bar title={place.name} onBack={onClose} icon="close" />
       <div className="world">
         <canvas key={String(night)} ref={canvas} hidden={flat} aria-label={`${place.name}. ${people.map(name).join(', ')} ${people.length === 1 ? 'is' : 'are'} here.`} />
+        {flat && <img className="still" src={postcard(id, night)} alt="" />}
         {!here && !flat && <p className="soon">{place.about}</p>}
         <div className="tags" aria-hidden="true">
           {[...people, ...place.things].map((who) => (

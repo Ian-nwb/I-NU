@@ -5432,6 +5432,9 @@ legend {
   clip-path: polygon(0 0, 100% 0, 100% 74%, calc(100% - 0.8rem) 100%, 0 100%);
 }
 .face.blank {
+  text-align: center;
+  font: 800 1.3rem var(--display);
+  color: var(--maroon);
   display: inline-block;
   border-radius: 50%;
   background: var(--wall-2);
@@ -5487,6 +5490,14 @@ legend {
   from {
     opacity: 0;
   }
+}
+/* For a phone that cannot draw in 3D: a photo of the place. */
+.world .still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 68%;
+  object-fit: cover;
 }
 .soon {
   position: absolute;

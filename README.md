@@ -104,6 +104,7 @@ npm test             # sits every exam, two hundred times
 npm run build        # into dist/
 npm run android      # makes the Android project in android/
 npm run check:look   # looks for pages that do not fit on a small phone. Needs Playwright, see scripts/check-look.mjs
+npm run postcards    # photographs the places again, after one of them was changed. Needs Playwright too
 ```
 
 ### Is it true what the lessons say?
