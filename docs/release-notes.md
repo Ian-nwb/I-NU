@@ -15,6 +15,8 @@ Six places in 3D where you walk around and talk to people: the **canteen**, the 
 - Kaye, Bea, Jomar and Dodong ask you questions from your own classes
 - Practice a job interview on the train
 
+The app also starts faster, above all on cheap phones: buttons work before the 3D campus is ready.
+
 ## The degree is complete
 
 All 35 major subjects can be studied from the first class to the final exam: 459 classes, with labs, quizzes, midterms, finals and projects. Pass them all, and you walk up on the stage and get your diploma.

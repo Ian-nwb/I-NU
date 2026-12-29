@@ -3,6 +3,7 @@ import { AmbientLight, DirectionalLight, HemisphereLight, MeshLambertMaterial, P
 import { cat } from './campus.ts';
 import { Kit } from './kit.ts';
 import { Character, type FaceId, type Look } from './person.ts';
+import { occupy, premiere, quiet, ready, settled } from './ready.ts';
 
 const material = () => new MeshLambertMaterial({ vertexColors: true });
 
@@ -27,7 +28,7 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 /** One hidden renderer for all pictures. Null on phones that cannot draw in 3D. */
 function hidden(): WebGLRenderer | null {
   clearTimeout(closing);
-  closing = setTimeout(close, 2500);
+  closing = setTimeout(close, 30000);
   if (gl !== undefined) return gl;
   try {
     gl = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -37,58 +38,98 @@ function hidden(): WebGLRenderer | null {
   }
   return gl;
 }
-const cache = new Map<string, string>();
 
-/** A picture of somebody, from the chest up. */
-export function portrait(look: Look, { w = 240, h = 300, face, turn = 0.12, close = 1, y = 0 }: { w?: number; h?: number; face?: FaceId; turn?: number; close?: number; /** Higher or lower. */ y?: number } = {}): string {
-  const key = JSON.stringify([look, w, h, face, turn, close, y]);
-  const old = cache.get(key);
-  if (old) return old;
+export interface Shot {
+  w?: number;
+  h?: number;
+  face?: FaceId;
+  turn?: number;
+  close?: number;
+  /** Higher or lower. */
+  y?: number;
+}
+/** Everybody has a look. Only the cat is a cat. */
+export type Model = Look | 'cat';
+const nameOf = (who: Model, shot: Shot) => JSON.stringify([who, shot]);
+const cache = new Map<string, string>();
+/** The picture, if it was taken before. Empty when this phone cannot take any. */
+export const taken = (who: Model, shot: Shot): string | undefined => cache.get(nameOf(who, shot));
+
+/** Somebody, from the chest up. The cat holds still for exactly one picture. */
+async function take(who: Model, { w = 240, h = 300, face, turn = 0.12, close: near = 1, y = 0 }: Shot, tries = 3): Promise<string> {
+  await quiet();
   const r = hidden();
-  if (!r) return '';
+  if (!r || !tries) return '';
   const scene = new Scene();
   lights(scene);
-  const who = new Character('photo', material(), true, face === undefined ? look : { ...look, face });
-  who.group.rotation.y = turn;
-  scene.add(who.group);
-  const tall = look.wear === 'toga' ? 0.1 : 0;
   const camera = new PerspectiveCamera(24, w / h, 0.1, 20);
-  camera.position.set(0, 1.3 + tall + y, 3.25 / close);
-  camera.lookAt(0, 1.18 + tall + y, 0);
+  let gone: () => void;
+  if (who === 'cat') {
+    const k = new Kit();
+    cat(k);
+    const m = k.bake(material(), false);
+    m.rotation.y = 0.25;
+    scene.add(m);
+    camera.position.set(0, 0.42, 1.5);
+    camera.lookAt(0, 0.36, 0);
+    gone = () => m.geometry.dispose();
+  } else {
+    const model = new Character('photo', material(), true, face === undefined ? who : { ...who, face });
+    model.group.rotation.y = turn;
+    scene.add(model.group);
+    const tall = who.wear === 'toga' ? 0.1 : 0;
+    camera.position.set(0, 1.3 + tall + y, 3.25 / near);
+    camera.lookAt(0, 1.18 + tall + y, 0);
+    gone = () => model.dispose();
+  }
   r.setPixelRatio(1);
   r.setSize(w, h, false);
   r.setClearColor(0, 0);
-  r.render(scene, camera);
-  const url = r.domElement.toDataURL('image/png');
-  who.dispose();
-  cache.set(key, url);
-  return url;
+  await ready(r, scene, camera);
+  if (gl === r) r.render(scene, camera);
+  await settled(r);
+  gone();
+  // Somebody has closed the studio in the meantime, or the phone has forgotten it.
+  if (gl !== r || r.getContext().isContextLost()) {
+    if (gl === r) close();
+    return take(who, { w, h, face, turn, close: near, y }, tries - 1);
+  }
+  return r.domElement.toDataURL('image/png');
 }
 
-/** The cat holds still for exactly one picture. */
-export function kitty(): string {
-  const old = cache.get('kitty');
-  if (old) return old;
-  const r = hidden();
-  if (!r) return '';
-  const scene = new Scene();
-  lights(scene);
-  const k = new Kit();
-  cat(k);
-  const m = k.bake(material(), false);
-  m.rotation.y = 0.25;
-  scene.add(m);
-  const camera = new PerspectiveCamera(24, 1, 0.1, 20);
-  camera.position.set(0, 0.42, 1.5);
-  camera.lookAt(0, 0.36, 0);
-  r.setPixelRatio(1);
-  r.setSize(160, 160, false);
-  r.setClearColor(0, 0);
-  r.render(scene, camera);
-  const url = r.domElement.toDataURL('image/png');
-  m.geometry.dispose();
-  cache.set('kitty', url);
-  return url;
+interface Order {
+  wanted: number;
+  picture: Promise<string>;
+}
+const orders = new Map<string, Order>();
+let line: Promise<unknown> = Promise.resolve();
+const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+/** Orders a picture. They are taken one after the other. Whoever does not need it any more calls the second one, and then it is not taken. */
+export function photo(who: Model, shot: Shot = {}): [picture: Promise<string>, never: () => void] {
+  const name = nameOf(who, shot);
+  const old = cache.get(name);
+  if (old !== undefined) return [Promise.resolve(old), () => undefined];
+  let order = orders.get(name);
+  if (!order) {
+    // The first one lets the campus go ahead. After that, the page gets its turn between two pictures.
+    const rest = orders.size ? 0 : 120;
+    const mine: Order = {
+      wanted: 0,
+      picture: line.then(async () => {
+        await pause(rest);
+        const url = mine.wanted ? await take(who, shot).catch(() => '') : '';
+        orders.delete(name);
+        // Without 3D there never will be a picture. Anything else may work the next time.
+        if (url || gl === null) cache.set(name, url);
+        return url;
+      }),
+    };
+    order = mine;
+    line = mine.picture;
+    orders.set(name, mine);
+  }
+  order.wanted++;
+  return [order.picture, () => void order.wanted--];
 }
 
 /** The character maker: drag to turn. */
@@ -106,6 +147,7 @@ export class Turntable {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.free = occupy();
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     lights(this.scene);
@@ -131,27 +173,30 @@ export class Turntable {
     };
     new ResizeObserver(fit).observe(canvas);
     fit();
-    const loop = (ms: number) => {
-      this.raf = requestAnimationFrame(loop);
-      if (document.hidden) return;
-      if (!this.held) (this.spin *= 0.93), (this.turn += this.spin);
-      if (this.who) {
-        this.who.group.rotation.y = this.turn;
-        this.who.update(ms / 1000, performance.now() / 1000);
-      }
-      this.renderer.render(this.scene, this.camera);
-    };
-    this.raf = requestAnimationFrame(loop);
   }
+  private readonly loop = (ms: number) => {
+    this.raf = requestAnimationFrame(this.loop);
+    if (document.hidden) return;
+    if (!this.held) (this.spin *= 0.93), (this.turn += this.spin);
+    if (this.who) {
+      this.who.group.rotation.y = this.turn;
+      this.who.update(ms / 1000, performance.now() / 1000);
+    }
+    this.renderer.render(this.scene, this.camera);
+  };
+  private readonly free: () => void;
   show(look: Look, hop = true): void {
+    const first = !this.who;
     this.who?.dispose();
     this.who = new Character('you', this.mat, true, look);
     this.scene.add(this.who.group);
     if (hop) this.who.hop();
+    if (first) void premiere(this.renderer, this.scene, this.camera, this.stop.signal, () => (this.raf = requestAnimationFrame(this.loop)), this.free);
   }
   dispose(): void {
     cancelAnimationFrame(this.raf);
     this.stop.abort();
+    this.free();
     this.who?.dispose();
     this.renderer.dispose();
   }

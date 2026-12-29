@@ -10,11 +10,11 @@ import { change, useSave } from '../state/save.ts';
 import { Campus as World, type Pet, type Place } from '../three/campus.ts';
 import { PEOPLE } from '../three/looks.ts';
 import type { Look } from '../three/person.ts';
-import { portrait } from '../three/studio.ts';
 import { useBack } from './back.ts';
 import { Bar, Button, Icon, Inu } from './bits.tsx';
 import { NEEDED, Papers, passed } from './Certificate.tsx';
 import { puff } from './motion.ts';
+import { Photo } from './Photo.tsx';
 import { Someone, useLooking } from './Place.tsx';
 import { play, type Fx } from './sound.ts';
 
@@ -40,29 +40,41 @@ export function Campus({ night, active, onItem, onSubject, onScene, onPlace, onM
   const year = course ? SUBJECT.get(course.id)!.year : 4;
   /** Handed in is not the same as passed. */
   const again = course ? undefined : NEEDED.find((s) => !passed(save, s.id));
+  const there = useRef(active);
+  there.current = active;
   useEffect(() => {
-    try {
-      world.current = new World(canvas.current!, {
-        look: save.look,
-        year,
-        night,
-        arrive: !arrived,
-        onPlace: (p) => (play('tap'), place.current(p)),
-        onPet: (p, x, y) => {
-          const [noise, words] = NOISE[p];
-          play(noise);
-          puff(words[Math.floor(Math.random() * words.length)]!, x, y);
-        },
-      });
+    let later: ReturnType<typeof setTimeout> | undefined;
+    const o = new ResizeObserver(() => world.current?.leave(6, papers.current?.offsetHeight ?? 0));
+    const build = () => {
+      try {
+        world.current = new World(canvas.current!, {
+          look: save.look,
+          year,
+          night,
+          arrive: !arrived,
+          onPlace: (p) => (play('tap'), place.current(p)),
+          onPet: (p, x, y) => {
+            const [noise, words] = NOISE[p];
+            play(noise);
+            puff(words[Math.floor(Math.random() * words.length)]!, x, y);
+          },
+        });
+      } catch {
+        return setFlat(true);
+      }
       arrived = true;
-    } catch {
-      return setFlat(true);
-    }
-    const fit = () => world.current?.leave(6, papers.current?.offsetHeight ?? 0);
-    const o = new ResizeObserver(fit);
-    if (papers.current) o.observe(papers.current);
-    fit();
-    return () => (o.disconnect(), world.current?.dispose(), void (world.current = null));
+      world.current.pause(!there.current);
+      if (papers.current) o.observe(papers.current);
+    };
+    // First the paper with the next class, and then the building behind it. Somebody in a hurry can already go to class.
+    const frame = requestAnimationFrame(() => (later = setTimeout(build, 60)));
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(later);
+      o.disconnect();
+      world.current?.dispose();
+      world.current = null;
+    };
   }, [night, save.look, year]);
   useEffect(() => {
     world.current?.pause(!active);
@@ -151,7 +163,7 @@ export function Campus({ night, active, onItem, onSubject, onScene, onPlace, onM
 }
 
 export const Face = ({ who, look, size = 64 }: { who?: keyof typeof NAMES; look?: Look; size?: number }) =>
-  who === 'inu' ? <Inu size={size} /> : <img className="face" src={portrait(look ?? PEOPLE[who as keyof typeof PEOPLE], { w: 160, h: 160, close: 1.12 })} width={size} height={size} alt="" />;
+  who === 'inu' ? <Inu size={size} /> : <Photo className="face" who={look ?? PEOPLE[who as keyof typeof PEOPLE]} shot={{ w: 160, h: 160, close: 1.12 }} width={size} height={size} />;
 
 /** Words that appear one after the other, as if somebody was saying them. */
 function Spoken({ t, onDone }: { t: string; onDone?: () => void }) {
@@ -194,11 +206,11 @@ export function SceneView({ scene, onClose }: { scene: SceneT; onClose: () => vo
         <figure className="cast">
           {cast.map((who) => (
             <span key={who} className={`actor${speaker === who ? ' speaks' : ''}`}>
-              {who === 'inu' ? <Inu size={92} /> : <img src={portrait(PEOPLE[who], { w: 340, h: 340, turn: 0.35, close: 0.95 })} alt="" />}
+              {who === 'inu' ? <Inu size={92} /> : <Photo who={PEOPLE[who]} shot={{ w: 340, h: 340, turn: 0.35, close: 0.95 }} />}
             </span>
           ))}
           <span className={`actor me${picked ? ' speaks' : ''}`}>
-            <img src={portrait({ ...look, extra: [...look.extra, 'lace'] }, { w: 340, h: 340, turn: -0.45, close: 0.95 })} alt="" />
+            <Photo who={{ ...look, extra: [...look.extra, 'lace'] }} shot={{ w: 340, h: 340, turn: -0.45, close: 0.95 }} />
           </span>
           <figcaption>{scene.where}</figcaption>
         </figure>

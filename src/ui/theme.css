@@ -5431,6 +5431,10 @@ legend {
   transform: rotate(1.4deg);
   clip-path: polygon(0 0, 100% 0, 100% 74%, calc(100% - 0.8rem) 100%, 0 100%);
 }
+/* Fresh from the studio. */
+.developed {
+  animation: arise 0.3s ease-out;
+}
 .face.blank {
   text-align: center;
   font: 800 1.3rem var(--display);
@@ -5491,7 +5495,7 @@ legend {
     opacity: 0;
   }
 }
-/* For a phone that cannot draw in 3D: a photo of the place. */
+/* A postcard of the place, until it is there. On a phone that cannot draw in 3D, it stays. */
 .world .still {
   position: absolute;
   inset: 0;
@@ -5499,17 +5503,8 @@ legend {
   height: 68%;
   object-fit: cover;
 }
-.soon {
-  position: absolute;
-  inset: 0 2rem;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  font: 700 1.2rem/1.35 var(--display);
-  color: #1c2440;
-}
-.dark .soon {
-  color: #e6eafb;
+.world .still.yet {
+  height: 100%;
 }
 .tags {
   position: absolute;
@@ -5544,9 +5539,9 @@ legend {
   background: #e2434f;
   box-shadow: 0 0 0 2px #fff;
 }
-/* Only down here. A dot that beats above the 3D picture makes some browsers forget to draw a part of it. */
-.crew i {
-  animation: beat-soft 1.6s ease-in-out infinite;
+/* Only down here. A dot that beats above the 3D picture makes some browsers forget to draw a part of it. Not before the place is open, and not forever: the phone has better things to do. */
+.crew.open i {
+  animation: beat-soft 1.6s ease-in-out 6;
 }
 @keyframes beat-soft {
   50% {
@@ -5827,7 +5822,7 @@ legend {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .crew i,
+  .crew.open i,
   .talk .on,
   .saying span {
     animation: none;

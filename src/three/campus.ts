@@ -37,6 +37,7 @@ import { Inu } from './inu.ts';
 import { Kit, roomMaterial, type Glow } from './kit.ts';
 import { PEOPLE, randomLook } from './looks.ts';
 import { Character, type Look } from './person.ts';
+import { occupy, premiere } from './ready.ts';
 
 export type Place = 1 | 2 | 3 | 4 | 'registrar' | 'canteen' | 'roof' | 'gate' | 'library' | 'field';
 /** Who likes to be touched. */
@@ -261,6 +262,7 @@ export class Campus {
   constructor(canvas: HTMLCanvasElement, { look, year, night, arrive, onPlace, onPet }: { look: Look; year: number; night: boolean; /** Come flying in. */ arrive?: boolean; onPlace: (p: Place) => void; onPet: (p: Pet, x: number, y: number) => void }) {
     this.far = arrive ? 1 : 0;
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+    this.free = occupy();
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     const mat = new MeshLambertMaterial({ vertexColors: true });
@@ -362,12 +364,18 @@ export class Campus {
     pet(this.jeep, 'jeep', 4.2, 2.1, 1.3);
     pet(stall, 'cart', 1.5, 2.4, 1);
 
+    const signs: Promise<void>[] = [];
     const plane = (t: Promise<Texture>, w: number, h: number, x: number, y: number, z: number, clear = false) =>
-      void t.then((map) => {
-        const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, transparent: clear, color: night ? '#c9cfe6' : '#ffffff' }));
-        m.position.set(x, y, z);
-        this.scene.add(m);
-      });
+      void signs.push(
+        t.then(
+          (map) => {
+            const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, transparent: clear, color: night ? '#c9cfe6' : '#ffffff' }));
+            m.position.set(x, y, z);
+            this.scene.add(m);
+          },
+          () => undefined,
+        ),
+      );
     const sides = (TOWER + WING) / 2;
     plane(board('Ian-nwb', 700, 96, BLUE, '#ffffff', 74), WING + 0.1, 0.5, -sides, TOP + 0.28, FRONT + 0.225);
     plane(board('University', 700, 96, MAROON, '#ffffff', 74), WING + 0.1, 0.5, sides, TOP + 0.28, FRONT + 0.225);
@@ -505,8 +513,9 @@ export class Campus {
     };
     new ResizeObserver(fit).observe(canvas);
     fit();
-    this.raf = requestAnimationFrame(this.loop);
+    void Promise.all(signs).then(() => premiere(this.renderer, this.scene, this.camera, this.stop.signal, () => (this.raf = requestAnimationFrame(this.loop)), this.free));
   }
+  private readonly free: () => void;
 
   /** How much of the picture is covered by papers, at the top and at the bottom. The building stands in between. */
   leave(top: number, bottom: number): void {
@@ -609,6 +618,7 @@ export class Campus {
   dispose(): void {
     cancelAnimationFrame(this.raf);
     this.stop.abort();
+    this.free();
     this.people.forEach((p) => p.who.dispose());
     this.scene.traverse((o) => o instanceof Mesh && o.geometry.dispose());
     this.renderer.dispose();

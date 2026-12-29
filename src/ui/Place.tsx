@@ -12,12 +12,12 @@ import { current } from '../state/now.ts';
 import { change, getSave, usePhoto, useSave, type Save } from '../state/save.ts';
 import { CAST } from '../three/cast.ts';
 import { PlaceWorld, type MakeSet, type Trick } from '../three/place.ts';
-import { kitty, portrait } from '../three/studio.ts';
 import { useBack } from './back.ts';
 import { Bar, Button, Inu, Rich } from './bits.tsx';
 import { NEEDED, passed } from './Certificate.tsx';
 import { useFace } from './IdCard.tsx';
 import { calm, puff } from './motion.ts';
+import { useShot } from './Photo.tsx';
 import { hush, murmur, pace, play, useAir, useSong, type Fx } from './sound.ts';
 
 const SETS: Record<PlaceId, () => Promise<MakeSet>> = {
@@ -83,13 +83,12 @@ export function lookingFor(save: Save, night: boolean): Looking[] {
   return [...PLACE.values()].flatMap((p) => p.who.filter((id) => (night || !AT_NIGHT.has(id)) && hasNews(TALKS.get(id)!, facts)).map((id) => ({ id, name: TALKS.get(id)!.name, place: p.id, why: 'wants to tell you something' })));
 }
 
-export function Someone({ id, size = 52 }: { id: string; size?: number }) {
-  if (id.startsWith('inu')) return <Inu size={size} cap />;
+export const Someone = ({ id, size = 52 }: { id: string; size?: number }) => (id.startsWith('inu') ? <Inu size={size} cap /> : <Person id={id} size={size} />);
+function Person({ id, size }: { id: string; size: number }) {
   const course = id.startsWith('prof:') ? COURSES.get(id.slice(5)) : undefined;
-  const look = course?.prof.look ?? CAST[id];
-  const src = look ? portrait(look, { w: 160, h: 160, close: 1.12 }) : id === 'miming' ? kitty() : '';
+  const src = useShot(id === 'miming' ? 'cat' : (course?.prof.look ?? CAST[id]), id === 'miming' ? { w: 160, h: 160 } : { w: 160, h: 160, close: 1.12 });
   if (src) return <img className="face" src={src} width={size} height={size} alt="" />;
-  // Without 3D there are no pictures of anybody.
+  // Until the picture is there, and on phones without 3D, a letter has to do.
   return (
     <span className="face blank" style={{ width: size, height: size, lineHeight: `${size}px` }} aria-hidden="true">
       {(course?.prof.name ?? TALKS.get(id)?.name ?? '?').split(' ').at(-1)![0]}
@@ -164,6 +163,10 @@ export function PlaceView({ id, first, night, active, onClose, onItem }: { id: P
           on: {
             tap: (who) => meeting.current(who),
             arrive: begin,
+            open: () => {
+              setHere(true);
+              if (first) setTimeout(() => !gone && meeting.current(first), 700);
+            },
             walk: () => setMoved(true),
             news: (text) => {
               setNews(text);
@@ -177,8 +180,6 @@ export function PlaceView({ id, first, night, active, onClose, onItem }: { id: P
             },
           },
         });
-        setHere(true);
-        if (first) setTimeout(() => !gone && meeting.current(first), 700);
       })
       .catch(() => {
         if (gone) return;
@@ -212,8 +213,7 @@ export function PlaceView({ id, first, night, active, onClose, onItem }: { id: P
       <Bar title={place.name} onBack={onClose} icon="close" />
       <div className="world">
         <canvas key={String(night)} ref={canvas} hidden={flat} aria-label={`${place.name}. ${people.map(name).join(', ')} ${people.length === 1 ? 'is' : 'are'} here.`} />
-        {flat && <img className="still" src={postcard(id, night)} alt="" />}
-        {!here && !flat && <p className="soon">{place.about}</p>}
+        {(flat || !here) && <img className={`still${flat ? '' : ' yet'}`} src={postcard(id, night)} alt="" />}
         <div className="tags" aria-hidden="true">
           {[...people, ...place.things].map((who) => (
             <button key={who} type="button" tabIndex={-1} ref={(el) => void world.current?.tag(who, el)} onClick={() => meet(who)} data-here={here || undefined}>
@@ -233,7 +233,7 @@ export function PlaceView({ id, first, night, active, onClose, onItem }: { id: P
           ) : (
             <>
               {!moved && here && <p className="tip">Tap the floor to walk, or somebody to talk</p>}
-              <ul className="crew">
+              <ul className={`crew${here || flat ? ' open' : ''}`}>
                 {[...people, ...(flat ? place.things : [])].map((who) => (
                   <li key={who}>
                     <button type="button" onClick={() => meet(who)}>
@@ -340,7 +340,7 @@ function Talking({ chat, world, night, onEnd, onItem }: { chat: Chat; world: Pla
   return (
     <Panel name={line.face === null && n ? undefined : talk.name} about={n ? undefined : talk.about}>
       <button type="button" className="line" onClick={more} aria-live="polite" aria-label={all && !replies.length ? `${text} Go on` : undefined}>
-        {line.tricks.includes('id') && <img className="shown" src={face} alt="Your ID picture" />}
+        {line.tricks.includes('id') && face && <img className="shown" src={face} alt="Your ID picture" />}
         <Speech key={n} line={line} text={text} all={all} />
         {all && !replies.length && <i className="on" aria-hidden="true" />}
       </button>

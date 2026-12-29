@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { Look } from '../three/person.ts';
-import { portrait } from '../three/studio.ts';
 import { Inu, Shield } from './bits.tsx';
+import { useShot } from './Photo.tsx';
 import { play } from './sound.ts';
 
 /** Code 39, the barcode on every real ID. Wide and narrow, bar and gap. */
@@ -33,9 +33,11 @@ export interface IdData {
   photo: string | null;
   pic: '3d' | 'cam';
 }
-export const useFace = (d: Pick<IdData, 'look' | 'photo' | 'pic'>): string => {
-  const drawn = useMemo(() => portrait({ ...d.look, extra: d.look.extra }, { w: 480, h: 600 }), [d.look]);
-  return d.pic === 'cam' && d.photo ? d.photo : drawn;
+/** The picture on the ID. Null as long as the studio is still busy with it. */
+export const useFace = (d: Pick<IdData, 'look' | 'photo' | 'pic'>): string | null => {
+  const own = d.pic === 'cam' && d.photo;
+  const drawn = useShot(own ? null : d.look, { w: 480, h: 600 });
+  return own || drawn;
 };
 
 /** The ID. Tap it, and it turns around. The sticker says how far somebody has come. */
@@ -61,7 +63,7 @@ export function IdCard({ d, print, sticker = ['1st', 'year'], stripe = 'Student'
             University
           </b>
         </span>
-        <span className="photo">{face ? <img src={face} alt="" /> : <Inu size={120} />}</span>
+        <span className="photo">{face ? <img src={face} alt="" /> : face === '' && <Inu size={120} />}</span>
         <strong>{d.name}</strong>
         <em>BSIT, Mobile and Web Applications</em>
         <Barcode text={d.no} />

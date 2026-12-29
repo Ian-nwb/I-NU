@@ -30,6 +30,7 @@ import {
 import gsap from 'gsap';
 import { Kit, roomMaterial, type Glow } from './kit.ts';
 import { Character, type FaceId, type Look } from './person.ts';
+import { occupy, premiere } from './ready.ts';
 
 export type Trick = 'hop' | 'shake' | 'spin' | 'wave' | 'cheer' | 'left' | 'right' | 'rest';
 export type Rect = [x0: number, z0: number, x1: number, z1: number];
@@ -230,6 +231,8 @@ interface Ears {
   news?: (text: string) => void;
   noise?: (what: string, speed?: number) => void;
   shout?: (text: string, x: number, y: number) => void;
+  /** Everything can be drawn now. */
+  open?: () => void;
 }
 
 /** The smaller way around. */
@@ -312,6 +315,7 @@ export class PlaceWorld {
     { look, night, on, cast = [], told = () => false, still = false }: { look: Look; night: boolean; on: Ears; cast?: Workshop['cast']; told?: Workshop['told']; /** For pictures: nobody moves, and it keeps what it has drawn. */ still?: boolean },
   ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power', preserveDrawingBuffer: still });
+    this.free = occupy();
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -422,8 +426,13 @@ export class PlaceWorld {
     fit();
     this.arrived = on.arrive;
     this.walked = on.walk;
-    this.raf = requestAnimationFrame(this.loop);
+    const begin = () => {
+      on.open?.();
+      this.raf = requestAnimationFrame(this.loop);
+    };
+    void premiere(this.renderer, this.scene, this.camera, this.stop.signal, begin, this.free);
   }
+  private readonly free: () => void;
   private readonly arrived: (id: string) => void;
   private readonly walked?: () => void;
 
@@ -818,6 +827,7 @@ export class PlaceWorld {
   dispose(): void {
     cancelAnimationFrame(this.raf);
     this.stop.abort();
+    this.free();
     this.me.dispose();
     this.people.forEach((p) => p.who?.dispose());
     this.scene.traverse((o) => o instanceof Mesh && (o.geometry as { dispose: () => void }).dispose());

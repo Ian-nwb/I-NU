@@ -5,12 +5,12 @@ import type { Course } from '../content/types.ts';
 import { head, say } from '../content/words.ts';
 import { done, grade, next, open, PASS, pct, points, progress, remark, seen } from '../state/grades.ts';
 import { useSave } from '../state/save.ts';
-import { portrait } from '../three/studio.ts';
 import { useBack } from './back.ts';
 import { Bar, Button, Icon, Inu, Meter, Rich, type IconName } from './bits.tsx';
 import { Papers } from './Certificate.tsx';
 import { Program } from './Code.tsx';
 import { colorOf, iconOf, paperOf } from './covers.ts';
+import { Photo } from './Photo.tsx';
 import { play } from './sound.ts';
 
 /** The front of a notebook. */
@@ -142,7 +142,7 @@ function Running({ s, course, onClose, onItem }: { s: Subject; course: Course; o
             <b>{course.prof.name}</b>
             <p>{say(course.prof.hello, save.lang)}</p>
           </div>
-          <img src={portrait(course.prof.look, { w: 300, h: 340, close: 0.98, turn: 0.3 })} alt="" />
+          <Photo who={course.prof.look} shot={{ w: 300, h: 340, close: 0.98, turn: 0.3 }} />
         </Banner>
         {g.soFar !== null && (
           <section className="card standing">

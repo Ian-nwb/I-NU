@@ -5,9 +5,9 @@ import type { Course } from '../content/types.ts';
 import { useContext } from 'react';
 import { grade, gwa, PASS, points, remark } from '../state/grades.ts';
 import { useSave } from '../state/save.ts';
-import { portrait } from '../three/studio.ts';
 import { Button } from './bits.tsx';
 import { graduated, NEEDED, Papers } from './Certificate.tsx';
+import { Photo } from './Photo.tsx';
 import { useSong } from './sound.ts';
 
 export function Finale({ course }: { course: Course }) {
@@ -19,7 +19,7 @@ export function Finale({ course }: { course: Course }) {
   const passed = final >= PASS;
   return (
     <section className="sheet form finale">
-      <img src={portrait({ ...save.look, face: passed ? 4 : 5, ...(passed ? { wear: 'toga' as const, extra: [] } : {}) }, { w: 420, h: 420, close: 0.95 })} alt="" />
+      <Photo who={{ ...save.look, face: passed ? 4 : 5, ...(passed ? { wear: 'toga' as const, extra: [] } : {}) }} shot={{ w: 420, h: 420, close: 0.95 }} />
       <h2>{SUBJECT.get(course.id)!.title}</h2>
       <p className={`big ${passed ? 'ok' : 'no'}`}>{points(final)}</p>
       <p>
