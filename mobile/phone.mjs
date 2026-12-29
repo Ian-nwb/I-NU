@@ -35,6 +35,17 @@ const alive = () => {
     return false;
   }
 };
+/** The computer below the virtual phone. When the phone dies, this may say of what. */
+const below = (...c) => {
+  try {
+    return execFileSync(c[0], c.slice(1), { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return '';
+  }
+};
+const memory = () => below('ps', '-eo', 'rss,comm', '--sort=-rss').split('\n').slice(1, 3).map((l) => l.trim().replace(/^\d+/, (n) => `${Math.round(n / 1024)} MB`)).join(', ');
+const cause = () => [memory(), below('free', '-m'), ...below('sudo', '-n', 'dmesg').split('\n').filter((l) => /segfault|general protection|trap|out of memory|oom|killed|qemu|emulator/i.test(l)).slice(-12)].join('\n');
+
 process.on('uncaughtException', (e) => {
   say(String(e?.stack ?? e).slice(0, 1500));
   if (alive()) {
@@ -46,6 +57,7 @@ process.on('uncaughtException', (e) => {
     say(`\n${problems.length} problems:\n${[...new Set(problems)].join('\n')}`);
     process.exit(1);
   }
+  say(cause());
   say(`::warning::The virtual phone itself has crashed, not the app. ${checked} checks before that were fine, the rest was not tried.`);
   process.exit(0);
 });
@@ -197,31 +209,13 @@ await wait(2500);
 say('      The campus is', (await app.js(`!!document.querySelector('.sky canvas:not([hidden])')`)) ? 'drawn in 3D' : 'flat');
 shot('5-campus');
 
-// Certificates go to the gallery, and to other apps. One gray dot is enough to see whether the way is free.
-const dot = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-const saved = await app.js(`Capacitor.nativePromise('Picture', 'save', { name: 'test.png', data: '${dot}' }).then(() => 'ok', (e) => e.message)`);
-must(saved === 'ok' && /test/.test(shell('content', 'query', '--uri', 'content://media/external/images/media', '--projection', '_display_name')), `a picture lands in the gallery (${saved})`);
-const shared = await app.js(`Capacitor.nativePromise('Picture', 'share', { name: 'test.png', data: '${dot}', title: 'Test' }).then(() => 'ok', (e) => e.message)`);
-await wait(2500);
-must(shared === 'ok' && /ChooserActivity|ResolverActivity|intentresolver/i.test(shell('dumpsys', 'activity', 'activities')), `and in the list of other apps (${shared})`);
-// The list closes when it wants to: on a slow computer, that can take a while.
 const inFront = () => shell('dumpsys', 'activity', 'activities').split('\n').some((l) => /ResumedActivity/.test(l) && l.includes(appId));
-for (let i = 0; i < 5 && !inFront(); i++) {
-  shell('input', 'keyevent', 'KEYCODE_BACK');
-  // Whoever presses again too early closes the app as well.
-  for (let k = 0; k < 10 && !inFront(); k++) await wait(600);
-}
-await wait(1500);
-if (!inFront()) {
-  say('      The app went away together with the list. It comes back.');
-  shell('am', 'start', '-n', `${appId}/.MainActivity`);
-  await wait(2500);
-}
-
 await app.touch('.slip .btn');
 await app.until(`!!document.querySelector('.chalkboard')`, 'a touch opens the first class');
+say('      Memory:', memory());
 await wait(2200);
 shot('6-class');
+say('      Memory:', memory());
 shell('input', 'keyevent', 'KEYCODE_BACK');
 await wait(800);
 must(await app.js(`!document.querySelector('.chalkboard')`), 'the back button of the phone closes the class');
@@ -249,6 +243,7 @@ await press('Manang');
 await app.until(`!!document.querySelector('.talk .line')`, 'Manang has something to say', 60);
 await wait(2500);
 shot('8-talk');
+say('      Memory:', memory());
 for (let i = 0; i < 8; i++) {
   await app.js(`(document.querySelector('.talk .replies button') ?? document.querySelector('.talk .line'))?.click()`);
   await wait(700);
@@ -272,6 +267,27 @@ must((await app.js(`document.querySelector('.slip h2').textContent`)) === before
 must(await app.js(`document.documentElement.dataset.theme === 'night'`), 'it notices that it is night');
 must(await app.js(`JSON.parse(localStorage.getItem('ian-nwb-university')).talks['manang.met'] === 1`), 'and Manang still knows who you are');
 shot('9-night');
+
+// Certificates go to the gallery, and to other apps. One gray dot is enough to see whether the way is free.
+const dot = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const saved = await app.js(`Capacitor.nativePromise('Picture', 'save', { name: 'test.png', data: '${dot}' }).then(() => 'ok', (e) => e.message)`);
+must(saved === 'ok' && /test/.test(shell('content', 'query', '--uri', 'content://media/external/images/media', '--projection', '_display_name')), `a picture lands in the gallery (${saved})`);
+const shared = await app.js(`Capacitor.nativePromise('Picture', 'share', { name: 'test.png', data: '${dot}', title: 'Test' }).then(() => 'ok', (e) => e.message)`);
+await wait(2500);
+must(shared === 'ok' && /ChooserActivity|ResolverActivity|intentresolver/i.test(shell('dumpsys', 'activity', 'activities')), `and in the list of other apps (${shared})`);
+// The list closes when it wants to: on a slow computer, that can take a while.
+for (let i = 0; i < 5 && !inFront(); i++) {
+  shell('input', 'keyevent', 'KEYCODE_BACK');
+  // Whoever presses again too early closes the app as well.
+  for (let k = 0; k < 10 && !inFront(); k++) await wait(600);
+}
+await wait(1500);
+if (!inFront()) {
+  say('      The app went away together with the list. It comes back.');
+  app.close();
+  app = await open();
+}
+await app.until(`!!document.querySelector('.slip')`, 'the app is still there after that', 40);
 app.close();
 
 const crash = shell('logcat', '-d', '-s', 'AndroidRuntime:E', 'chromium:E');
