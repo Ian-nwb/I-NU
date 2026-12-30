@@ -616,38 +616,25 @@ code {
   border-bottom: 1px solid var(--line);
 }
 
-.trailer-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(260px, 340px);
-  gap: clamp(1.75rem, 4vw, 3.25rem);
-  align-items: center;
-}
-
-.trailer-copy p {
-  margin: 0.85rem 0 1.4rem;
-  color: var(--ink-2);
-  max-width: 54ch;
-}
-
 .trailer-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.8rem;
 }
 
-.trailer-phone {
+.trailer-cinema {
   background: var(--board-3);
-  padding: 0.55rem;
-  border-radius: 24px;
+  padding: 0.65rem;
+  border-radius: 18px;
   border: 3px solid var(--gold);
   box-shadow: var(--shade-lg);
 }
 
-.trailer-phone video {
+.trailer-cinema video {
   display: block;
   width: 100%;
-  aspect-ratio: 9 / 16;
-  border-radius: 17px;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
   background: #0b1022;
 }
 
