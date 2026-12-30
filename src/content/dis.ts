@@ -1,5 +1,6 @@
 /** Discrete Structures 1: the mathematics behind every if. */
 import { person } from '../three/looks.ts';
+import more from './more/dis.ts';
 import { LAB1, LOGIC } from './dis1.ts';
 import { LAB2, PROOFS } from './dis2.ts';
 import { subject } from './types.ts';
@@ -13,4 +14,5 @@ export default subject(
     hello: 'If you are here, then you are enrolled. If you are not here, I cannot say anything about you. And with this we are in the middle of it.',
   },
   [...LOGIC, LAB1, ...PROOFS, LAB2],
+  { more },
 );

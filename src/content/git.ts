@@ -3,6 +3,7 @@ import { person } from '../three/looks.ts';
 import { GIT1 } from './git1.ts';
 import { GIT2 } from './git2.ts';
 import { subject } from './types.ts';
+import more from './more/git.ts';
 
 export default subject(
   'git',
@@ -12,5 +13,5 @@ export default subject(
     about: 'Remembers everything, and who said it. Her diary has 4,112 entries, and every one of them says why.',
     hello: 'Whatever you break in here, we can bring it back. That is the whole subject.',
   },
-  [...GIT1, ...GIT2],
+  [...GIT1, ...GIT2], { more },
 );

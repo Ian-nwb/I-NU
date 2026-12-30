@@ -2,6 +2,7 @@
 import { person } from '../three/looks.ts';
 import { lanes } from './draw.ts';
 import { careful, flow, graph, int, key, lab, lesson, list, match, note, one, order, pick, raw, said, sort, steps, subject, table, value, type Maker } from './types.ts';
+import more from './more/spi.ts';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const leak: Maker = (r) => {
@@ -632,5 +633,5 @@ if (daysSince(lastPayment) > 30) deleteEverything();`),
       order('What do you do?', ['Talk to Marlon alone', 'Ask him to disclose it himself', 'If he does not, tell the one responsible', 'Somebody else makes the choice'], 'Give him the chance to do it right himself. Maybe he has not even thought about it.'),
       pick('5 p.m. The boss asks: “Have you made us money today, or cost us money?” What is a good answer?', ['“Three of these would have been in the newspaper next year.”', '“Cost.”', '“I do not care about money.”', '“That is not my department.”'], 'The most expensive decisions are those about which nobody asked in time.'),
     ),
-  ],
+  ], { more },
 );

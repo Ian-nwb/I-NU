@@ -2,6 +2,7 @@
 import { person } from '../three/looks.ts';
 import { bars, lanes } from './draw.ts';
 import { careful, flow, graph, int, key, lab, lesson, list, match, note, one, order, pick, raw, said, sort, steps, subject, table, value, type Maker } from './types.ts';
+import more from './more/ite.ts';
 
 const chain: Maker = (r) => {
   const [k, n] = [one(r, [2, 3, 5, 10]), int(r, 2, 4)];
@@ -468,7 +469,7 @@ online.mybank.com.ph/login
       value('One of the 34 members shares the garlic message into two more groups with 50 people each. How many people can read it now, if nobody is in two groups?', 134, '34 + 100. After one single click. And then it goes on.'),
       pick('It is 7:40 a.m. You have read eight messages and shared one. Which one?', ['The link to the official page', 'The garlic', 'The guaranteed money', 'The locked wallet'], 'That was a good morning. Go to school, there are classes.'),
     ),
-  ],
+  ], { more },
 );
 
 function chain0() {

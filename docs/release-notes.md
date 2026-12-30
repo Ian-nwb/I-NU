@@ -2,6 +2,8 @@
 
 ![Six screens of the app](https://raw.githubusercontent.com/Ian-nwb/Ian-nwb-University-/main/docs/screens.webp)
 
+**New in 1.2:** longer classes. The 102 shortest ones each got two more lessons and more questions, from number systems and SQL to routing, risk and Git.
+
 **New in 1.1.1:** on your phone, the app is now called **INU**.
 
 ## New in 1.1: Tambay

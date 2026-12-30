@@ -3,6 +3,7 @@ import { person } from '../three/looks.ts';
 import { subject } from './types.ts';
 import { WST1 } from './wst1.ts';
 import { WST2 } from './wst2.ts';
+import more from './more/wst.ts';
 
 export default subject(
   'wst',
@@ -12,5 +13,5 @@ export default subject(
     about: 'Reads the source code of restaurant menus before she orders. Closes every tag, also in conversation.',
     hello: 'The web is the only big machine in the world into which everybody can look. Press F12, and it shows you everything. So let us learn to read it, and then to write in it.',
   },
-  [...WST1, ...WST2],
+  [...WST1, ...WST2], { more },
 );

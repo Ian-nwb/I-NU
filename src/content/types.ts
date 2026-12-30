@@ -415,12 +415,29 @@ function fixed<T>(x: T): T {
   return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['code', 'src', 'html', 'css', 'js', 'svg', 'x', 'app', 's', 'serve', 'way', 'want', 'mongo', 'door'].includes(k) || (k === 'q' && 'db' in x && 'b' in x) ? v : fixed(v)])) as T;
 }
 
+/** Further pages and questions for classes, by the number of the class in its subject: { 1: further([…]) }. */
+export type More = Record<number, { pages: Page[]; quiz: (Task | Maker)[] }>;
+export const further = (pages: Page[], ...quiz: (Task | Maker)[]): More[number] => ({ pages, quiz });
+/** The new pages stand behind the old ones, so that nobody who is in the middle of a class loses the place. */
+function grown(written: (ClassPart | LabPart)[], more: More): (ClassPart | LabPart)[] {
+  let n = 0;
+  const all = written.map((p) => {
+    if (p.part !== 'class') return p;
+    const x = more[++n];
+    return x ? { ...p, pages: [...p.pages, ...x.pages], quiz: [...p.quiz, ...x.quiz] } : p;
+  });
+  const lost = Object.keys(more).filter((k) => +k < 1 || +k > n);
+  if (lost.length) throw new Error(`There is no class ${lost.join(', ')}`);
+  return all;
+}
+
 /**
  * Makes a whole term out of classes and labs. Quizzes and exams are set by themselves:
  * a quiz after the first third, the midterm in the middle, a second quiz, and the final at the end.
  */
-export function subject(id: string, prof: Prof, written: (ClassPart | LabPart)[], { own = false }: { /** The code in it follows the language of the student. */ own?: boolean } = {}): Course {
-  const parts = own ? written : fixed(written);
+export function subject(id: string, prof: Prof, written: (ClassPart | LabPart)[], { own = false, more = {} }: { /** The code in it follows the language of the student. */ own?: boolean; /** Further pages for some of the classes. */ more?: More } = {}): Course {
+  const full = grown(written, more);
+  const parts = own ? full : fixed(full);
   const classes: Class[] = [];
   const tests: Test[] = [];
   const plan: Item[] = [];

@@ -1,6 +1,7 @@
 /** Hardware, Software and Peripheral Installation. Build it, install it, find out why it does not start. */
 import { person } from '../three/looks.ts';
 import { careful, flow, graph, key, lab, lesson, list, match, note, one, order, pick, project, raw, row, sort, steps, subject, table, value } from './types.ts';
+import more from './more/hsp.ts';
 
 export default subject(
   'hsp',
@@ -602,5 +603,5 @@ export default subject(
       note('What you have built', 'A real project: requirements, budget, purchase, installation, test, documentation, handover. Replace “computers” by “software”, and it is Project Management in Year 3.', key('A lab is not finished when it runs. It is finished when somebody else can run it without you.')),
       pick('The first call after a week: “PC 12 does not start.” What saves you now?', ['The image and one spare computer', 'Good luck', 'The receipt', 'Restarting all of them'], 'Swap it, let the class go on, repair it in peace, write the image, done.'),
     ),
-  ],
+  ], { more },
 );

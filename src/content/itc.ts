@@ -1,6 +1,7 @@
 /** Introduction to Computing. Everything that people nod at without having understood it. */
 import { person } from '../three/looks.ts';
 import { boxes, careful, flow, graph, int, key, lab, lesson, list, match, note, one, order, pick, raw, row, sort, steps, subject, table, value, type Maker } from './types.ts';
+import more from './more/itc.ts';
 
 const bin = (n: number, w = 0) => n.toString(2).padStart(w, '0');
 const HEX = (n: number) => n.toString(16).toUpperCase();
@@ -644,7 +645,7 @@ export default subject(
       value('A disk is sold with 2 TB, that is 2,000,000,000,000 bytes. Windows divides by 1,024 three times. How many GB does it show? Round to a whole number.', 1863, '2,000,000,000,000 / 1,073,741,824 = 1862.6. The factory did not lie, it only counts differently.'),
       sort('Worth the money, or marketing?', { 'Worth it': ['SSD instead of hard disk', '16 GB instead of 4 GB RAM', 'A battery that can be replaced'], Marketing: ['“Military grade” on a mouse', 'RGB lights, for more speed', 'HDMI cable with gold for 2,000 pesos'] }, 'A digital signal arrives or it does not. Gold does not make the zeros rounder.'),
     ),
-  ],
+  ], { more },
 );
 
 /** The boxes of the memory, one question that needs a picture. */

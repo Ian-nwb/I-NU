@@ -1,5 +1,6 @@
 /** Advanced Networking: VLANs, routing, rules, and a command line that really answers. */
 import { person } from '../three/looks.ts';
+import more from './more/ne2.ts';
 import { NE2A } from './ne2a.ts';
 import { NE2B } from './ne2b.ts';
 import { subject } from './types.ts';
@@ -13,4 +14,5 @@ export default subject(
     hello: 'In Basic Networking you made it work. Here you make it work when somebody cuts the cable.',
   },
   [...NE2A, ...NE2B],
+  { more },
 );

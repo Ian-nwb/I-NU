@@ -2,6 +2,7 @@
 import { person } from '../three/looks.ts';
 import { timeline } from './draw.ts';
 import { boxes, careful, fillraw, flow, graph, int, key, lab, lesson, list, match, note, one, order, pick, raw, row, sort, steps, subject, table, value, type Maker } from './types.ts';
+import more from './more/plt.ts';
 
 const waiting: Maker = (r) => {
   const t = [int(r, 2, 9), int(r, 1, 8), int(r, 1, 8)];
@@ -672,7 +673,7 @@ volumes:
       pick('The password stands in compose.yaml, and that is on GitHub. Better?', ['A .env file that is not in Git, and a .env.example without the real value', 'Write it backwards', 'Make the repository private', 'A shorter password'], 'Then the next one knows **which** settings are needed, but not yours.'),
       pick('The panel has a laptop with Docker and your repository. How many commands does it take to start everything?', ['One: docker compose up', 'Twelve', 'None, it starts by itself', 'It is not possible'], 'And you drink your coffee while the others are still installing Node.'),
     ),
-  ],
+  ], { more },
 );
 
 function wrongShortcut() {

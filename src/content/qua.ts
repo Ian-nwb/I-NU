@@ -3,6 +3,7 @@ import { person } from '../three/looks.ts';
 import { bars, dot, draw, line, plot, rect, txt } from './draw.ts';
 import { QUA2 } from './qua2.ts';
 import { careful, int, key, lesson, list, match, note, one, order, pick, raw, sort, steps, subject, table, tryit, value, type Maker } from './types.ts';
+import more from './more/qua.ts';
 
 const round = (n: number, d = 2) => Math.round(n * 10 ** d + 1e-9) / 10 ** d;
 const some = (r: () => number, n: number, lo: number, hi: number) => Array.from({ length: n }, () => int(r, lo, hi));
@@ -354,5 +355,5 @@ console.log("p is about", (hits / rounds).toFixed(3));`),
     ),
 
     ...QUA2,
-  ],
+  ], { more },
 );

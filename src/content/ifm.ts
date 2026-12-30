@@ -1,6 +1,7 @@
 /** Information Management: where data lives, and how to ask for it. */
 import { person } from '../three/looks.ts';
 import { careful, fillsql, graph, int, key, lab, lesson, list, match, note, one, order, pick, project, raw, said, sort, sql, steps, subject, table, trysql, value, type Maker } from './types.ts';
+import more from './more/ifm.ts';
 
 const counts: Maker = (r) => {
   const grades = Array.from({ length: 6 }, () => (r() < 0.25 ? null : one(r, [1, 2, 3, 4])));
@@ -654,5 +655,5 @@ lines(order_id, product_id, qty)`),
       pick('A tenant asks you to delete her data after she has moved out. What do you do?', ['Find out which data has to be kept, for example for tax, and delete the rest', 'Refuse', 'Delete everything at once, payments included', 'Ignore it'], 'Two laws, two duties. Together with Aling Rosa you decide what has to stay and for how long, and you write it down.'),
       pick('The program is finished. What do you check at the end?', ['Whether all three of her questions can be answered', 'Whether it is pretty', 'Whether it has enough tables', 'Whether it uses AI'], 'Which beds are free? Who owes what? How much in May? If that works, she will recommend you to her sister. And her sister has three boarding houses.'),
     ),
-  ],
+  ], { more },
 );

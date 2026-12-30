@@ -3,6 +3,7 @@ import { person } from '../three/looks.ts';
 import { FIRST, LAB1 } from './dsa1.ts';
 import { LAB2, LAB3, PROJECT, SECOND } from './dsa2.ts';
 import { subject } from './types.ts';
+import more from './more/dsa.ts';
 
 export default subject(
   'dsa',
@@ -13,5 +14,5 @@ export default subject(
     hello: 'Your program works? Nice. Now imagine a million users. Still nice? That is what we will find out.',
   },
   [...FIRST.slice(0, 4), LAB1, ...FIRST.slice(4), ...SECOND.slice(0, 3), LAB2, ...SECOND.slice(3, 5), LAB3, ...SECOND.slice(5), PROJECT],
-  { own: true },
+  { own: true, more },
 );
